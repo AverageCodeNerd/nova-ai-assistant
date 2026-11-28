@@ -1,0 +1,100 @@
+.task-list {
+  width: 300px;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-sidebar);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.task-list-header {
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-section);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.task-list-section {
+  padding: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.task-list-section-title {
+  font-size: var(--fs-micro);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: var(--sp-1) var(--sp-2);
+}
+
+.task-list-empty {
+  padding: var(--sp-3);
+  font-size: var(--fs-meta);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.task-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.task-row:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+}
+
+.task-row-active {
+  border-color: var(--color-accent);
+}
+
+.task-row-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.task-status-icon {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+
+.status-running { color: var(--color-accent); }
+.status-awaiting_approval { color: var(--color-warning); }
+.status-failed { color: var(--color-error); }
+.status-completed { color: var(--color-success); }
+
+.task-row-title {
+  flex: 1;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-row-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-micro);
+  color: var(--color-text-muted);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

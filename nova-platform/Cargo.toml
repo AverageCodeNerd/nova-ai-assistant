@@ -1,0 +1,8 @@
+[package]
+name = "nova-platform"
+version = "0.1.0"
+description = "Platform-specific path and private filesystem helpers for NOVA"
+authors = ["Nova"]
+edition = "2021"
+
+[dependencies]

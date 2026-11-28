@@ -1,0 +1,29 @@
+# NOVA headless server configuration.
+# Copy to nova-server.toml next to this file and edit. Invalid values are a
+# hard startup error; the server does not silently fall back to weaker settings.
+
+[server]
+# 127.0.0.1 is the default. The server makes no firewall, router, or UPnP changes.
+host = "127.0.0.1"
+port = 8765
+# Required only when host is not loopback.
+allow_remote = false
+# Exact Host header values accepted by the server.
+allowed_hosts = ["127.0.0.1", "localhost"]
+# Cross-origin dashboards are denied unless their exact origin is listed here.
+allowed_origins = []
+# PEM certificate and key are mandatory for any non-loopback bind.
+tls_cert = ""
+tls_key = ""
+
+[security]
+client_store = "clients.sqlite3"
+request_body_limit_bytes = 1048576
+auth_failures_before_lockout = 8
+auth_lockout_seconds = 60
+# Legacy shared-token compatibility. Loopback only, disabled by default.
+legacy_loopback_token = false
+
+[engine]
+# Engine configuration file (relative to this file).
+config = "nova-agent.toml"

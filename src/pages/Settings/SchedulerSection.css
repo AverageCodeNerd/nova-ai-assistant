@@ -1,0 +1,109 @@
+.scheduler-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  margin-top: var(--sp-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.scheduler-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.scheduler-auto {
+  padding: 0;
+}
+
+.scheduler-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.scheduler-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.scheduler-item:hover {
+  background: var(--color-surface-hover);
+}
+
+.scheduler-item-selected {
+  border-color: var(--color-accent);
+}
+
+.scheduler-item-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.scheduler-meta {
+  margin-top: var(--sp-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-caption);
+}
+
+.scheduler-item-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.scheduler-runs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.settings-subtitle {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.scheduler-run {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.scheduler-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-caption);
+}
+
+.scheduler-error {
+  color: var(--color-error);
+  font-size: var(--fs-caption);
+}
+
+.scheduler-error-inline {
+  color: var(--color-error);
+}

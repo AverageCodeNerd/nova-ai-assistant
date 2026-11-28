@@ -1,0 +1,19 @@
+target/
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Generated TypeScript build output for vite.config.ts
+vite.config.js
+vite.config.d.ts
+
+# Local secrets and credentials must never be committed
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
+*.token

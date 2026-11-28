@@ -1,0 +1,98 @@
+.privacy-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.privacy-gate-card {
+  width: min(620px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--sp-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+}
+
+.privacy-gate-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  color: var(--color-accent);
+}
+
+.privacy-gate-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+.privacy-gate-heading h1 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--fs-title, 20px);
+}
+
+.privacy-gate-heading p {
+  margin: var(--sp-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+
+.privacy-gate-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.privacy-gate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.privacy-gate-label {
+  color: var(--color-text-primary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.privacy-gate-desc {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--fs-caption);
+  line-height: 1.45;
+}
+
+.privacy-gate-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--sp-4);
+}
+
+.privacy-gate-error {
+  margin-top: var(--sp-3);
+  color: var(--color-error);
+  font-size: var(--fs-caption);
+}
+
+.privacy-gate-note {
+  margin: var(--sp-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-caption);
+}

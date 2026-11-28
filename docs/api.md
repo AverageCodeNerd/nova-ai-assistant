@@ -1,0 +1,110 @@
+# NOVA Phase 7 — developer API
+
+Version: `v1`. The server publishes a machine-readable overview at `GET /v1/developers/manifest`.
+
+## Transport
+
+| Runtime | Transport | Authentication |
+|---|---|---|
+| Standalone desktop | Tauri in-process dispatch through the same axum router (`nova_request`, `nova_stream`, `nova_events`) | Internal process secret; no token exposed to the frontend |
+| Headless server | HTTP/HTTPS on the configured bind | `Authorization: Bearer <client-token>` |
+| Dashboard events | WebSocket `/v1/events` | Subprotocol `nova-auth.<hex-token>` |
+| Desktop events | Tauri channel via `nova_events` | Internal process secret |
+
+Tokens are **never** accepted in query strings or JSON bodies. The server rejects requests containing a `token` query parameter or body field. Credentials are never logged.
+
+Typed requests/responses use JSON. Errors are HTTP status codes with a JSON `{"error":"..."}` body where the engine supplies one; security rejections include a plain reason string. New transport failures use:
+
+- `400` invalid Host header, token in URL/body, malformed payload;
+- `401` missing/invalid/revoked/expired credential;
+- `403` missing client permission, unaccepted Origin, disabled service control;
+- `413` body above `security.request_body_limit_bytes`;
+- `429` authentication lockout, with `Retry-After`;
+- `503` engine not ready.
+
+## Client permissions
+
+Create credentials with `nova-server.exe clients add --name ... --permissions ...` or the authorized `POST /v1/clients` endpoint. Available permissions:
+
+| Permission | Grants |
+|---|---|
+| `status` | Lifecycle status and event stream |
+| `models` | Local model discovery/status |
+| `chat` | Streaming chat |
+| `memory_read` / `memory_write` | Memory reads / writes, approvals, backup, restore |
+| `tasks` | Read tasks |
+| `execute` | Create/start/pause/cancel tasks |
+| `approvals` | Approve or reject task actions |
+| `config` | Automation, scheduler, monitors, privacy, improvement, intelligence settings |
+| `clients` | Client credential management |
+| `dashboard` | Aggregate dashboard and manifest |
+| `engine_control` | Explicitly exposed runtime operations only; service control is always rejected by the server transport |
+
+Permissions gate **transport access only**. They never widen task tool permissions, trusted directories, action approvals, privacy consent, or delegation limits. No endpoint grants unrestricted tool execution; task execution always goes through the existing planner, validator, permission manager, and approvals.
+
+## Endpoint groups
+
+All engine routes are reused unchanged from `nova-agent`:
+
+| Group | Examples | Notes |
+|---|---|---|
+| Core | `GET /health`, `GET /v1/status`, `WS /v1/events` | Health is public; status/events require `status` |
+| Automation | `/v1/automation/*` | Mode and capability state |
+| Scheduler | `/v1/scheduler/*` | Schedules, runs, enable/disable, run-now |
+| Monitors | `/v1/events/monitors/*` | Rules, triggers, scans |
+| Notifications | `/v1/notifications/*` | Local notification center |
+| Privacy | `/v1/privacy/*` | Setup, consent categories, withdrawal |
+| Improvement | `/v1/improvement/*` | Bounded proposals only; protected targets rejected |
+| Intelligence | `/v1/intelligence/*` | Decisions, routing, context, verification, delegation, feedback |
+| Models | `/v1/models/*` | Local Ollama provider status and model list |
+| Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events |
+| Memory | `/v1/memory/*` | CRUD, search, pending approvals, reindex, backup, restore, config |
+| Tasks | `/v1/tasks/*` | Create, plan, start, pause, resume, cancel, approvals, permissions, tools, history, events |
+
+Server-only additions:
+
+| Route | Permission | Purpose |
+|---|---|---|
+| `GET /v1/runtime/health` | public | Liveness, lifecycle state, uptime, version |
+| `GET /v1/runtime/ready` | public | Readiness probe |
+| `GET /v1/runtime/dashboard` | `dashboard` | Permission-filtered aggregate view |
+| `GET /v1/clients` | `clients` | List client metadata (never tokens) |
+| `POST /v1/clients` | `clients` | Create client; token returned once |
+| `PUT /v1/clients/:id/permissions` | `clients` | Update permissions |
+| `POST /v1/clients/:id/rotate` | `clients` | Rotate token |
+| `POST /v1/clients/:id/revoke` | `clients` | Revoke token |
+| `DELETE /v1/clients/:id` | `clients` | Delete client record |
+| `GET /v1/developers/manifest` | `dashboard` | Endpoint groups, permissions, event kinds |
+
+## Task and chat example
+
+```text
+POST /v1/tasks
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"objective":"Summarize the local project","model":"qwen2.5-coder:14b","start":true}
+```
+
+The planner validates the objective and plan before execution. Tool access is limited to the registered tool set and the task's trusted directories/permissions; approvals remain authoritative.
+
+```text
+POST /v1/chat
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"model":"qwen2.5-coder:14b","messages":[{"role":"user","content":"Hello"}]}
+```
+
+Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records.
+
+## Events
+
+`AgentEvent` is `{kind,message,timestamp}`. Subsystem events from tasks, intelligence, delegation, automation, scheduler, monitors, privacy, improvement, notifications, and lifecycle are multiplexed onto the same stream. Structured payloads use JSON strings in `message` where the existing Phase 1–6 code does so.
+
+## Limits and boundaries
+
+- Inference is local-only. There is no cloud fallback, external AI API, or automatic model download.
+- Intelligence does not grant permissions; sub-agents are scoped and resource-limited.
+- Learning proposals stay inside the existing approval/privacy flow and protected-target list.
+- Frontend live updates reuse this event stream; there is no second event bus.

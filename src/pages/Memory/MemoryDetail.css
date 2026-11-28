@@ -1,0 +1,76 @@
+.memory-detail {
+  flex: 1;
+  padding: var(--sp-5);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.memory-detail-empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-size: var(--fs-meta);
+}
+
+.memory-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.memory-detail-title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  margin: 0;
+}
+
+.memory-title-input {
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.memory-detail-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+}
+
+.memory-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.memory-detail-content {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-4);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--color-text);
+}
+
+.memory-empty-content {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.memory-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.memory-detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-meta);
+  color: var(--color-text-secondary);
+  margin-top: auto;
+}

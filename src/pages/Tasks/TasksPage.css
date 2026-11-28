@@ -1,0 +1,73 @@
+.tasks-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.tasks-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tasks-compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tasks-compose-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.tasks-compose-subtitle {
+  font-size: var(--fs-meta);
+  color: var(--color-text-muted);
+}
+
+.tasks-objective {
+  width: 100%;
+  resize: vertical;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  padding: var(--sp-2) var(--sp-3);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+
+.tasks-objective:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.tasks-compose-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.tasks-connection {
+  margin-left: auto;
+  font-size: var(--fs-micro);
+  color: var(--color-text-muted);
+}
+
+.tasks-connection.online { color: var(--color-success); }
+.tasks-connection.offline { color: var(--color-warning); }
+
+.tasks-error {
+  color: var(--color-error);
+  font-size: var(--fs-meta);
+}
+
+.tasks-loading {
+  color: var(--color-text-muted);
+  font-size: var(--fs-meta);
+}

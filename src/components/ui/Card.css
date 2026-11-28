@@ -1,0 +1,27 @@
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.card-pad-sm { padding: var(--sp-2); }
+.card-pad-md { padding: var(--sp-3); }
+
+.card-clickable {
+  cursor: pointer;
+}
+
+.card-clickable:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
+}
+
+.card-selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.card-selected:hover {
+  border-color: var(--color-accent);
+}

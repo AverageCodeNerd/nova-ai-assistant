@@ -1,0 +1,82 @@
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[auth]
+# token = "your-shared-secret"
+# token_path = "C:/Users/you/.nova/agent.token"
+
+[memory]
+# directory = "C:/Users/you/.nova/memory"
+# embedding_model = "nomic-embed-text"
+auto_memory = true
+short_term_hours = 24
+backup_retention = 10
+
+[tasks]
+# directory = "C:/Users/you/.nova/tasks"
+# default_model = "qwen2.5-coder:14b"
+command_timeout_ms = 30000
+max_plan_revisions = 3
+# Task tools can only access directories listed here. Paths must be absolute and already exist.
+trusted_directories = []
+
+[automation]
+# Runtime settings are persisted in SQLite after first launch; these are startup defaults.
+# directory = "C:/Users/you/.nova/automation"
+mode = "on_demand"
+
+[automation.capabilities]
+background_operation = false
+scheduled_tasks = false
+file_monitoring = false
+git_monitoring = false
+autonomous_suggestions = false
+automatic_workflow_execution = false
+improvement_analysis = false
+notifications = true
+
+[scheduler]
+# Schedules are persisted in SQLite. They never bypass task permissions or approvals.
+# directory = "C:/Users/you/.nova/automation/scheduler"
+tick_seconds = 15
+
+[events]
+# Monitors only watch explicitly configured absolute paths. No implicit scanning.
+# directory = "C:/Users/you/.nova/automation/events"
+scan_interval_seconds = 5
+
+[notifications]
+# Local-only notification center. This remains active while automation is paused.
+# directory = "C:/Users/you/.nova/automation/notifications"
+retention = 200
+
+[improvement]
+# Local proposals only. Apply writes an override file; NOVA never edits its binary,
+# prompts, security policy, or task permissions.
+# directory = "C:/Users/you/.nova/automation/improvement"
+
+[privacy]
+# First-launch consent is persisted in SQLite. External categories default off
+# and NOVA contains no transmission endpoint.
+# directory = "C:/Users/you/.nova/automation/privacy"
+
+[intelligence]
+# Local reasoning core. Routing only considers models already installed by the
+# user; NOVA never downloads models or falls back to a cloud provider.
+# directory = "C:/Users/you/.nova/automation/intelligence"
+routing_enabled = true
+# default_model = "qwen2.5-coder:14b"
+context_budget_tokens = 8192
+context_reserve_tokens = 1024
+max_concurrent_agents = 3
+max_delegation_depth = 2
+max_delegation_duration_ms = 600000
+max_model_calls_per_task = 8
+verification_retry_limit = 2
+verification_timeout_ms = 30000
+learning_enabled = true
+
+[intelligence.preferred_models]
+# programming = "qwen2.5-coder:14b"
+# complex_planning = "deepseek-r1:14b"

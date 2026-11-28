@@ -1,0 +1,22 @@
+[package]
+name = "nova-intelligence"
+version = "0.1.0"
+description = "NOVA local-only reasoning, routing, context, verification, and orchestration core"
+authors = ["Nova"]
+edition = "2021"
+
+[dependencies]
+nova-models = { path = "../nova-models" }
+nova-tasks = { path = "../nova-tasks" }
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde", "clock"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+tokio = { version = "1", features = ["time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+futures-util = "0.3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }

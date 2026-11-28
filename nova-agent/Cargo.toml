@@ -1,0 +1,46 @@
+[package]
+name = "nova-agent"
+version = "0.1.0"
+description = "NOVA local agent runtime"
+authors = ["Nova"]
+edition = "2021"
+
+[dependencies]
+nova-platform = { path = "../nova-platform" }
+nova-models = { path = "../nova-models" }
+nova-memory = { path = "../nova-memory" }
+nova-tasks = { path = "../nova-tasks" }
+nova-automation = { path = "../nova-automation" }
+nova-scheduler = { path = "../nova-scheduler" }
+nova-events = { path = "../nova-events" }
+nova-notifications = { path = "../nova-notifications" }
+nova-improvement = { path = "../nova-improvement" }
+nova-privacy = { path = "../nova-privacy" }
+nova-intelligence = { path = "../nova-intelligence" }
+axum = { version = "0.7", features = ["ws", "macros"] }
+async-trait = "0.1"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+toml = "0.8"
+uuid = { version = "1", features = ["v4"] }
+tower = "0.5"
+tower-http = { version = "0.5", features = ["cors"] }
+futures-util = "0.3"
+tokio-stream = "0.1"
+fs2 = "0.4"
+subtle = "2.6"
+sha2 = "0.10"
+rand = "0.8"
+hex = "0.4"
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[[bin]]
+name = "nova-agent"
+path = "src/main.rs"
+
+[[bin]]
+name = "nova-agent-headless"
+path = "src/bin/nova-agent-headless.rs"

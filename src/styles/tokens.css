@@ -1,0 +1,59 @@
+:root {
+  /* Color system */
+  --color-bg: #171A19;
+  --color-sidebar: #1D2220;
+  --color-surface: #242927;
+  --color-surface-hover: #2B312D;
+  --color-border: #343A36;
+  --color-border-strong: #3E4540;
+  --color-text: #E8EBE5;
+  --color-text-secondary: #9AA39C;
+  --color-text-muted: #6B736D;
+  --color-accent: #A4B69D;
+  --color-accent-hover: #B3C4AB;
+  --color-accent-soft: rgba(164, 182, 157, 0.12);
+  --color-warning: #C5A66B;
+  --color-warning-soft: rgba(197, 166, 107, 0.14);
+  --color-error: #C47770;
+  --color-error-soft: rgba(196, 119, 112, 0.14);
+  --color-success: #8FAF88;
+  --color-success-soft: rgba(143, 175, 136, 0.14);
+
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+
+  --fs-title: 24px;
+  --fs-section: 15px;
+  --fs-body: 13.5px;
+  --fs-meta: 11.5px;
+  --fs-micro: 10.5px;
+
+  /* Spacing (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layout */
+  --sidebar-width: 220px;
+  --sidebar-collapsed: 56px;
+  --topbar-height: 44px;
+
+  /* Shadows (restrained) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+}

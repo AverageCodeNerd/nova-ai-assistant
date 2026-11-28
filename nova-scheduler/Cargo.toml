@@ -1,0 +1,17 @@
+[package]
+name = "nova-scheduler"
+version = "0.1.0"
+description = "NOVA persistent scheduler for local task workflows"
+authors = ["Nova"]
+edition = "2021"
+
+[dependencies]
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde", "clock"] }
+chrono-tz = "0.9"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+tokio = { version = "1", features = ["full"] }
+uuid = { version = "1", features = ["v4"] }

@@ -1,0 +1,29 @@
+[package]
+name = "nova-desktop"
+version = "0.1.0"
+description = "NOVA desktop interface"
+authors = ["Nova"]
+edition = "2021"
+
+[lib]
+name = "nova_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+nova-agent = { path = "../nova-agent" }
+axum = "0.7"
+tower = "0.5"
+http-body-util = "0.1"
+tokio-stream = "0.1"
+tokio = { version = "1", features = ["sync", "rt", "macros"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

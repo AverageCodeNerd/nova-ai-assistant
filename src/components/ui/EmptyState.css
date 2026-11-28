@@ -1,0 +1,25 @@
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--sp-8) var(--sp-4);
+  color: var(--color-text-secondary);
+  gap: var(--sp-2);
+}
+
+.empty-title {
+  font-size: var(--fs-section);
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.empty-desc {
+  font-size: var(--fs-meta);
+  max-width: 320px;
+}
+
+.empty-action {
+  margin-top: var(--sp-2);
+}

@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Toggle } from "@/components/ui/Toggle";
+import { useAgent } from "@/state/AgentContext";
+import { usePrivacy } from "@/state/PrivacyContext";
+import {
+  choicesFromStatus,
+  type ConsentChoicesPayload,
+} from "@/types/privacy";
+import "./PrivacyGate.css";
+
+export function PrivacyGate({ children }: { children: React.ReactNode }) {
+  const { connected } = useAgent();
+  const { status, loading, setup } = usePrivacy();
+  const [choices, setChoices] = useState<ConsentChoicesPayload>(() =>
+    choicesFromStatus({
+      setup_complete: false,
+      categories: [],
+    })
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (status) setChoices(choicesFromStatus(status));
+  }, [status]);
+
+  const blocked = connected && !loading && status !== null && !status.setup_complete;
+  if (!blocked) return <>{children}</>;
+
+  const submit = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await setup(choices);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save privacy choices");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggle = (key: keyof ConsentChoicesPayload) => (next: boolean) => {
+    setChoices((current) => ({ ...current, [key]: next }));
+  };
+
+  return (
+    <div className="privacy-gate" role="dialog" aria-modal="true" aria-label="Privacy setup">
+      <div className="privacy-gate-card">
+        <div className="privacy-gate-heading">
+          <img className="privacy-gate-logo" src="/nova-logo.png" alt="" />
+          <div>
+            <h1>Privacy choices</h1>
+            <p>
+              NOVA runs locally. Choose what it may remember and analyze. Every external
+              category starts off, and NOVA contains no built-in upload or telemetry endpoint.
+            </p>
+          </div>
+        </div>
+
+        <div className="privacy-gate-list">
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Local memory</div>
+              <div className="privacy-gate-desc">
+                Remember useful conversation details in the local database.
+              </div>
+            </div>
+            <Toggle checked={choices.local_memory} onChange={toggle("local_memory")} label="Local memory" />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Local improvement analysis</div>
+              <div className="privacy-gate-desc">
+                Count local runtime signals and propose non-security tuning changes. Nothing is applied automatically.
+              </div>
+            </div>
+            <Toggle
+              checked={choices.improvement_analysis}
+              onChange={toggle("improvement_analysis")}
+              label="Local improvement analysis"
+            />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Bug reports (external, default off)</div>
+              <div className="privacy-gate-desc">Consent only. No transmission target is built in.</div>
+            </div>
+            <Toggle
+              checked={choices.external_bug_reports}
+              onChange={toggle("external_bug_reports")}
+              label="Bug report consent"
+            />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Usage analytics (external, default off)</div>
+              <div className="privacy-gate-desc">Consent only. NOVA does not send cloud telemetry.</div>
+            </div>
+            <Toggle
+              checked={choices.external_usage_analytics}
+              onChange={toggle("external_usage_analytics")}
+              label="Usage analytics consent"
+            />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Model feedback (external, default off)</div>
+              <div className="privacy-gate-desc">Consent only. No upload endpoint is built in.</div>
+            </div>
+            <Toggle
+              checked={choices.external_model_feedback}
+              onChange={toggle("external_model_feedback")}
+              label="Model feedback consent"
+            />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Improvement sharing (external, default off)</div>
+              <div className="privacy-gate-desc">Consent only. Local proposals are never transmitted automatically.</div>
+            </div>
+            <Toggle
+              checked={choices.external_improvement_sharing}
+              onChange={toggle("external_improvement_sharing")}
+              label="Improvement sharing consent"
+            />
+          </label>
+        </div>
+
+        {error && <div className="privacy-gate-error">{error}</div>}
+        <div className="privacy-gate-actions">
+          <Button variant="primary" disabled={saving} onClick={() => void submit()}>
+            {saving ? "Saving…" : "Save choices and continue"}
+          </Button>
+        </div>
+        <p className="privacy-gate-note">
+          You can change or withdraw any category later in Settings. Withdrawal takes effect immediately.
+        </p>
+      </div>
+    </div>
+  );
+}
