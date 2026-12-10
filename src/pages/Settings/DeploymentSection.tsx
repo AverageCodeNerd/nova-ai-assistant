@@ -12,6 +12,7 @@ import {
   serverRequest,
 } from "@/services/agentService";
 import { validateServerUrl } from "@/services/connectionValidation";
+import { copyTextToClipboard } from "@/services/desktopIntegration";
 import { isDesktopRuntime, transportRequest, type RuntimeMode } from "@/services/novaTransport";
 import { useAgent } from "@/state/AgentContext";
 
@@ -81,6 +82,11 @@ export function DeploymentSection() {
     setClients([]);
     setClientsAllowed(false);
     setError(message);
+  };
+
+  const copyNewToken = async () => {
+    const result = await copyTextToClipboard(newToken);
+    if (!result.ok) setError(result.message);
   };
 
   const refresh = async (): Promise<boolean> => {
@@ -363,7 +369,7 @@ export function DeploymentSection() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void navigator.clipboard?.writeText(newToken)}
+            onClick={() => void copyNewToken()}
           >
             Copy
           </Button>

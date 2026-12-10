@@ -3,6 +3,7 @@ use crate::provider::ModelProvider;
 use crate::types::*;
 use futures_util::stream::BoxStream;
 use futures_util::StreamExt;
+use nova_platform::outbound::{validate_provider_base_url, NetworkError, OutboundPolicy};
 use reqwest::Client;
 use serde::Deserialize;
 use std::time::Duration;
@@ -17,15 +18,24 @@ pub struct OllamaProvider {
 
 impl OllamaProvider {
     pub fn new(base_url: Option<String>) -> Self {
-        let client = Client::builder()
-            .timeout(Duration::from_secs(300))
-            .build()
-            .expect("http client");
-        Self {
-            base_url: base_url.unwrap_or_else(|| DEFAULT_BASE.to_string()),
-            client,
-        }
+        let base_url = Some(base_url.unwrap_or_else(|| DEFAULT_BASE.to_string()));
+        Self::try_new(base_url).expect("invalid provider base URL or outbound client policy")
     }
+
+    /// Validate the provider target and build a client under NOVA's shared
+    /// rustls policy. Loopback HTTP is retained for local Ollama; remote
+    /// targets must use HTTPS.
+    pub fn try_new(base_url: Option<String>) -> Result<Self, NetworkError> {
+        let base_url = validate_provider_base_url(base_url.as_deref())?;
+        let client = OutboundPolicy::default()
+            .with_request_timeout(Duration::from_secs(300))
+            .build_client()?;
+        Ok(Self { base_url, client })
+    }
+}
+
+fn transport_error(error: reqwest::Error, base_url: &str) -> ProviderError {
+    ProviderError::Unavailable(NetworkError::from_reqwest(&error, base_url).to_string())
 }
 
 // ---- Ollama API response shapes ----
@@ -105,7 +115,12 @@ impl ModelProvider for OllamaProvider {
     }
 
     async fn status(&self) -> ProviderStatus {
-        match self.client.get(format!("{}/api/tags", self.base_url)).send().await {
+        match self
+            .client
+            .get(format!("{}/api/tags", self.base_url))
+            .send()
+            .await
+        {
             Ok(resp) if resp.status().is_success() => ProviderStatus {
                 available: true,
                 provider: "ollama".to_string(),
@@ -122,7 +137,7 @@ impl ModelProvider for OllamaProvider {
                 available: false,
                 provider: "ollama".to_string(),
                 base_url: self.base_url.clone(),
-                error: Some(e.to_string()),
+                error: Some(transport_error(e, &self.base_url).to_string()),
             },
         }
     }
@@ -133,16 +148,19 @@ impl ModelProvider for OllamaProvider {
             .get(format!("{}/api/tags", self.base_url))
             .send()
             .await
-            .map_err(|e| ProviderError::Unavailable(e.to_string()))?;
+            .map_err(|e| transport_error(e, &self.base_url))?;
 
         if !resp.status().is_success() {
-            return Err(ProviderError::Unavailable(format!("http {}", resp.status())));
+            return Err(ProviderError::Unavailable(format!(
+                "http {}",
+                resp.status()
+            )));
         }
 
         let tags: TagsResponse = resp
             .json()
             .await
-            .map_err(|e| ProviderError::Http(e.to_string()))?;
+            .map_err(|_| ProviderError::Http(NetworkError::Body.to_string()))?;
 
         Ok(tags
             .models
@@ -175,7 +193,7 @@ impl ModelProvider for OllamaProvider {
             .json(&serde_json::json!({ "name": name }))
             .send()
             .await
-            .map_err(|e| ProviderError::Unavailable(e.to_string()))?;
+            .map_err(|e| transport_error(e, &self.base_url))?;
 
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             return Err(ProviderError::ModelNotFound(name.to_string()));
@@ -187,7 +205,7 @@ impl ModelProvider for OllamaProvider {
         let show: ShowResponse = resp
             .json()
             .await
-            .map_err(|e| ProviderError::Http(e.to_string()))?;
+            .map_err(|_| ProviderError::Http(NetworkError::Body.to_string()))?;
 
         // Merge with tags info for size etc. (best-effort; fall back to name only).
         Ok(ModelInfo {
@@ -248,7 +266,7 @@ impl ModelProvider for OllamaProvider {
             .json(&body)
             .send()
             .await
-            .map_err(|e| ProviderError::Unavailable(e.to_string()))?;
+            .map_err(|e| transport_error(e, &self.base_url))?;
 
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             return Err(ProviderError::ModelNotFound(request.model));
@@ -259,6 +277,7 @@ impl ModelProvider for OllamaProvider {
 
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<StreamChunk, ProviderError>>(64);
         let model_name = request.model.clone();
+        let base_url = self.base_url.clone();
 
         tokio::spawn(async move {
             let mut bytes_stream = resp.bytes_stream();
@@ -305,7 +324,10 @@ impl ModelProvider for OllamaProvider {
                         }
                     }
                     Err(e) => {
-                        let _ = tx.send(Err(ProviderError::Stream(e.to_string()))).await;
+                        let failure = NetworkError::from_reqwest(&e, &base_url);
+                        let _ = tx
+                            .send(Err(ProviderError::Stream(failure.to_string())))
+                            .await;
                         return;
                     }
                 }

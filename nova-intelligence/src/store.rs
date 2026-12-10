@@ -105,7 +105,10 @@ impl IntelligenceStore {
         occurrences: i64,
         value: &T,
     ) -> Result<(), IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let json = serde_json::to_string(value)?;
         match table {
             Table::Decisions => {
@@ -159,7 +162,10 @@ impl IntelligenceStore {
         table: Table,
         id: &str,
     ) -> Result<Option<T>, IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let query = format!("SELECT data FROM {} WHERE id=?1", table.as_str());
         let json: Option<String> = conn
             .query_row(&query, params![id], |row| row.get(0))
@@ -174,7 +180,10 @@ impl IntelligenceStore {
         table: Table,
         limit: i64,
     ) -> Result<Vec<T>, IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let limit = limit.clamp(1, 500);
         let query = format!(
             "SELECT data FROM {} ORDER BY created_at DESC LIMIT ?1",
@@ -213,15 +222,15 @@ impl IntelligenceStore {
         self.get(Table::Decisions, id)
     }
 
-    pub fn decisions<T: DeserializeOwned>(
-        &self,
-        limit: i64,
-    ) -> Result<Vec<T>, IntelligenceError> {
+    pub fn decisions<T: DeserializeOwned>(&self, limit: i64) -> Result<Vec<T>, IntelligenceError> {
         self.list(Table::Decisions, limit)
     }
 
     pub fn decision_counts(&self) -> Result<DecisionCounts, IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let count = |status: &str| -> Result<usize, IntelligenceError> {
             let value: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM decisions WHERE status=?1",
@@ -266,7 +275,17 @@ impl IntelligenceStore {
         created_at: &str,
         value: &T,
     ) -> Result<(), IntelligenceError> {
-        self.put(Table::Routes, id, None, None, None, created_at, None, 0, value)
+        self.put(
+            Table::Routes,
+            id,
+            None,
+            None,
+            None,
+            created_at,
+            None,
+            0,
+            value,
+        )
     }
 
     pub fn routes<T: DeserializeOwned>(&self, limit: i64) -> Result<Vec<T>, IntelligenceError> {
@@ -329,7 +348,10 @@ impl IntelligenceStore {
         task_id: &str,
         limit: i64,
     ) -> Result<Vec<T>, IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let limit = limit.clamp(1, 200);
         let mut statement = conn.prepare(
             "SELECT data FROM verifications WHERE task_id=?1 ORDER BY created_at DESC LIMIT ?2",
@@ -362,7 +384,10 @@ impl IntelligenceStore {
         )
     }
 
-    pub fn delegation<T: DeserializeOwned>(&self, id: &str) -> Result<Option<T>, IntelligenceError> {
+    pub fn delegation<T: DeserializeOwned>(
+        &self,
+        id: &str,
+    ) -> Result<Option<T>, IntelligenceError> {
         self.get(Table::Delegations, id)
     }
 
@@ -374,7 +399,10 @@ impl IntelligenceStore {
     }
 
     pub fn delegation_counts(&self) -> Result<DelegationCounts, IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let count = |status: &str| -> Result<usize, IntelligenceError> {
             let value: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM delegations WHERE status=?1",
@@ -384,7 +412,11 @@ impl IntelligenceStore {
             Ok(value.max(0) as usize)
         };
         Ok(DelegationCounts {
-            total: count("queued")? + count("running")? + count("completed")? + count("failed")? + count("cancelled")?,
+            total: count("queued")?
+                + count("running")?
+                + count("completed")?
+                + count("failed")?
+                + count("cancelled")?,
             active: count("queued")? + count("running")?,
             completed: count("completed")?,
             failed: count("failed")? + count("cancelled")?,
@@ -422,7 +454,10 @@ impl IntelligenceStore {
     }
 
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> Result<(), IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let json = serde_json::to_string(value)?;
         conn.execute(
             "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)",
@@ -431,13 +466,17 @@ impl IntelligenceStore {
         Ok(())
     }
 
-    pub fn setting<T: DeserializeOwned>(
-        &self,
-        key: &str,
-    ) -> Result<Option<T>, IntelligenceError> {
-        let conn = self.conn.lock().map_err(|_| IntelligenceError::LockPoisoned)?;
+    pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>, IntelligenceError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IntelligenceError::LockPoisoned)?;
         let value: Option<String> = conn
-            .query_row("SELECT value FROM settings WHERE key=?1", params![key], |row| row.get(0))
+            .query_row(
+                "SELECT value FROM settings WHERE key=?1",
+                params![key],
+                |row| row.get(0),
+            )
             .optional()?;
         value
             .map(|json| serde_json::from_str(&json))

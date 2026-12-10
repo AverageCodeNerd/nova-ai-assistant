@@ -113,8 +113,14 @@ async fn manager_with(
     probe: Arc<ToggleProbe>,
 ) -> Arc<EventManager> {
     Arc::new(
-        EventManager::new(config(root), launcher, probe, gate, Arc::new(nova_events::NoopMonitorEventSink))
-            .expect("manager"),
+        EventManager::new(
+            config(root),
+            launcher,
+            probe,
+            gate,
+            Arc::new(nova_events::NoopMonitorEventSink),
+        )
+        .expect("manager"),
     )
 }
 
@@ -155,7 +161,10 @@ async fn rules_persist_and_validate_explicit_absolute_paths() {
             true,
         ))
         .expect("create");
-    assert_eq!(manager.get_rule(&rule.id).expect("get").name, "Watched file");
+    assert_eq!(
+        manager.get_rule(&rule.id).expect("get").name,
+        "Watched file"
+    );
     assert_eq!(manager.list_rules().expect("list").len(), 1);
 
     let updated = manager
@@ -209,7 +218,10 @@ async fn debounce_requires_a_stable_change_and_dedupes_repeat_scans() {
 
     let requests = launcher.requests.lock().expect("requests");
     assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].objective, "Review the explicit monitored changes locally");
+    assert_eq!(
+        requests[0].objective,
+        "Review the explicit monitored changes locally"
+    );
     assert_eq!(requests[0].model.as_deref(), Some("local-model"));
     assert!(!requests[0].auto_start);
 }
@@ -245,15 +257,18 @@ async fn cooldown_suppresses_then_allows_a_change_after_it_expires() {
     let suppressed = manager.tick().await.expect("tick");
     assert_eq!(suppressed.len(), 1);
     assert_eq!(suppressed[0].status, TriggerStatus::Suppressed);
-    assert_eq!(
-        suppressed[0].reason.as_deref(),
-        Some("cooldown active")
-    );
+    assert_eq!(suppressed[0].reason.as_deref(), Some("cooldown active"));
     assert!(manager.tick().await.expect("tick").is_empty());
     assert_eq!(launcher.requests.lock().expect("requests").len(), 1);
 
     manager
-        .update_rule(&rule.id, UpdateRuleRequest { cooldown_ms: Some(0), ..Default::default() })
+        .update_rule(
+            &rule.id,
+            UpdateRuleRequest {
+                cooldown_ms: Some(0),
+                ..Default::default()
+            },
+        )
         .expect("update");
     assert_eq!(manager.tick().await.expect("tick").len(), 1);
     assert_eq!(launcher.requests.lock().expect("requests").len(), 2);
@@ -364,7 +379,13 @@ async fn gate_closure_blocks_even_explicit_monitors() {
     std::fs::write(&path, "one").expect("write");
     let launcher = Arc::new(RecordingLauncher::default());
     let gate = Arc::new(ToggleGate::new(false));
-    let manager = manager_with(&root, launcher.clone(), gate.clone(), Arc::new(ToggleProbe::default())).await;
+    let manager = manager_with(
+        &root,
+        launcher.clone(),
+        gate.clone(),
+        Arc::new(ToggleProbe::default()),
+    )
+    .await;
     manager
         .create_rule(request(
             "Gated file",

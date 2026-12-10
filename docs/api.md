@@ -60,6 +60,7 @@ All engine routes are reused unchanged from `nova-agent`:
 | Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events |
 | Memory | `/v1/memory/*` | CRUD, search, pending approvals, reindex, backup, restore, config |
 | Tasks | `/v1/tasks/*` | Create, plan, start, pause, resume, cancel, approvals, permissions, tools, history, events |
+| Startup | `GET /v1/startup/checks` | Desktop launch checklist: engine, data folders, Ollama, models. Returns `{overall, checks:[{id,label,status,detail,hint?}]}` with `status` `ok`/`warning`/`error`. Not mapped in `nova-server`, so remote clients get `403` (it reports local folder paths) |
 
 Server-only additions:
 

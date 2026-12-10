@@ -1,6 +1,7 @@
 {
   "name": "nova",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "engines": {
@@ -15,7 +16,7 @@
     "build:server": "cargo build --release --manifest-path nova-server/Cargo.toml",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:frontend": "node --test tests/*.test.ts",
-    "test:rust": "cargo test --manifest-path nova-agent/Cargo.toml && cargo test --manifest-path nova-server/Cargo.toml",
+    "test:rust": "node scripts/test-all.mjs --rust-only",
     "test:all": "node scripts/test-all.mjs"
   },
   "dependencies": {

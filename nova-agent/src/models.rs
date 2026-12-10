@@ -29,5 +29,4 @@ impl ModelManager {
     pub async fn show_model(&self, name: &str) -> Result<ModelInfo, nova_models::ProviderError> {
         self.registry.show_model(name).await
     }
-
 }

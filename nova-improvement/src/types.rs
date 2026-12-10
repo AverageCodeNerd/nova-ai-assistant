@@ -128,11 +128,15 @@ pub fn target_bounds(target: &str) -> Option<(i64, i64)> {
 
 pub fn validate_target_value(target: &str, value: i64) -> Result<(), String> {
     if !is_allowed_target(target) {
-        return Err(format!("target is not allowed for local improvement: {target}"));
+        return Err(format!(
+            "target is not allowed for local improvement: {target}"
+        ));
     }
     let (min, max) = target_bounds(target).ok_or_else(|| format!("unknown target: {target}"))?;
     if !(min..=max).contains(&value) {
-        return Err(format!("value for {target} must be between {min} and {max}"));
+        return Err(format!(
+            "value for {target} must be between {min} and {max}"
+        ));
     }
     Ok(())
 }

@@ -3,7 +3,13 @@ use sha2_lite::hash_text;
 use std::path::{Component, Path, PathBuf};
 
 pub fn normalize_trusted_dir(path: &str) -> Result<PathBuf, TaskError> {
-    let raw = PathBuf::from(path);
+    normalize_trusted_dir_path(Path::new(path))
+}
+
+/// Path-based variant for callers that already own a `PathBuf`. On Unix this
+/// preserves non-UTF-8 bytes instead of routing them through a string.
+pub fn normalize_trusted_dir_path(path: &Path) -> Result<PathBuf, TaskError> {
+    let raw = path.to_path_buf();
     if !raw.is_absolute() {
         return Err(TaskError::Invalid(
             "trusted directory must be an absolute path".to_string(),
@@ -12,7 +18,8 @@ pub fn normalize_trusted_dir(path: &str) -> Result<PathBuf, TaskError> {
     reject_traversal(&raw)?;
     if !raw.is_dir() {
         return Err(TaskError::Invalid(format!(
-            "trusted directory does not exist: {path}"
+            "trusted directory does not exist: {}",
+            path_label(path)
         )));
     }
     raw.canonicalize()
@@ -37,7 +44,14 @@ pub fn reject_traversal(path: &Path) -> Result<(), TaskError> {
 /// Resolves a path even when the final component does not exist, then verifies
 /// it stays inside one of the canonical trusted directories.
 pub fn authorize_path(path: &str, trusted: &[PathBuf]) -> Result<PathBuf, TaskError> {
-    let raw = PathBuf::from(path);
+    authorize_path_buf(Path::new(path), trusted)
+}
+
+/// Byte-preserving authorization for paths discovered from the filesystem.
+/// Ancestor symlinks are resolved by canonicalization before the trusted-root
+/// check, so a link pointing outside the trusted tree is rejected.
+pub fn authorize_path_buf(path: &Path, trusted: &[PathBuf]) -> Result<PathBuf, TaskError> {
+    let raw = path.to_path_buf();
     if !raw.is_absolute() {
         return Err(TaskError::Invalid(
             "path must be absolute and inside a trusted directory".to_string(),
@@ -46,12 +60,13 @@ pub fn authorize_path(path: &str, trusted: &[PathBuf]) -> Result<PathBuf, TaskEr
     reject_traversal(&raw)?;
     let resolved = strip_verbatim_prefix(resolve_existing_prefix(&raw)?);
     for root in trusted {
-        if resolved.starts_with(root) {
+        if path_is_within(&resolved, root) {
             return Ok(resolved);
         }
     }
     Err(TaskError::PermissionDenied(format!(
-        "path is outside authorized directories: {path}"
+        "path is outside authorized directories: {}",
+        path_label(path)
     )))
 }
 
@@ -59,8 +74,13 @@ fn resolve_existing_prefix(path: &Path) -> Result<PathBuf, TaskError> {
     if let Ok(canonical) = path.canonicalize() {
         return Ok(canonical);
     }
+    // Resolve symlink components before falling back to lexical suffix
+    // appending. Dangling links are rejected; resolvable links (including
+    // links inside the trusted tree with a missing final component) are
+    // replaced by their canonical targets.
+    let normalized = resolve_symlinks_for_missing_suffix(path)?;
     let mut suffix = Vec::new();
-    let mut cursor = path;
+    let mut cursor = normalized.as_path();
     loop {
         if let Some(name) = cursor.file_name() {
             suffix.push(name.to_os_string());
@@ -79,16 +99,78 @@ fn resolve_existing_prefix(path: &Path) -> Result<PathBuf, TaskError> {
     }
     Err(TaskError::Invalid(format!(
         "cannot resolve path: {}",
-        path.display()
+        path_label(path)
     )))
+}
+
+fn resolve_symlinks_for_missing_suffix(path: &Path) -> Result<PathBuf, TaskError> {
+    let mut resolved = PathBuf::new();
+    for component in path.components() {
+        if matches!(component, Component::ParentDir) {
+            return Err(TaskError::Invalid(
+                "path traversal is not allowed".to_string(),
+            ));
+        }
+        if matches!(
+            component,
+            Component::Prefix(_) | Component::RootDir | Component::CurDir
+        ) {
+            resolved.push(component.as_os_str());
+            continue;
+        }
+        resolved.push(component.as_os_str());
+        match std::fs::symlink_metadata(&resolved) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                let canonical = resolved.canonicalize().map_err(|error| {
+                    TaskError::Invalid(format!(
+                        "unresolved symlink is not allowed at {}: {error}",
+                        path_label(&resolved)
+                    ))
+                })?;
+                resolved = strip_verbatim_prefix(canonical);
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(TaskError::Invalid(format!(
+                    "cannot validate path component {}: {error}",
+                    path_label(&resolved)
+                )));
+            }
+        }
+    }
+    Ok(resolved)
+}
+
+#[cfg(windows)]
+fn path_is_within(path: &Path, root: &Path) -> bool {
+    let normalize = |value: &Path| {
+        strip_verbatim_prefix(value.to_path_buf())
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase()
+    };
+    let path = normalize(path);
+    let root = normalize(root);
+    let prefix = format!("{root}/");
+    path == root || path.starts_with(&prefix)
+}
+
+#[cfg(not(windows))]
+fn path_is_within(path: &Path, root: &Path) -> bool {
+    path.starts_with(root)
 }
 
 /// Windows canonicalization returns verbatim paths (`\\?\C:\...`). Keep the
 /// normal drive/UNC form internally because Rust file APIs can behave
 /// inconsistently when checking existence on verbatim paths with a missing
-/// final component.
+/// final component. Unix paths are returned unchanged: backslashes are legal
+/// filename characters there and must not be interpreted as a prefix.
+#[cfg(windows)]
 fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
-    let text = path.to_string_lossy();
+    let Some(text) = path.to_str() else {
+        return path;
+    };
     let Some(rest) = text.strip_prefix(r"\\?\") else {
         return path;
     };
@@ -98,11 +180,58 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     PathBuf::from(rest)
 }
 
+#[cfg(not(windows))]
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    path
+}
+
+/// Display label that never collapses distinct non-UTF-8 Unix paths into the
+/// same replacement character.
+pub fn path_label(path: &Path) -> String {
+    #[cfg(unix)]
+    {
+        path.to_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("<non-utf8:{}>", unix_path_hex(path)))
+    }
+    #[cfg(not(unix))]
+    {
+        path.to_string_lossy().into_owned()
+    }
+}
+
+/// Stable identity used for approval hashes. UTF-8 paths keep their existing
+/// representation; non-UTF-8 Unix paths add a NUL-delimited byte fingerprint
+/// that cannot be produced by a filesystem path string.
+pub fn path_identity(path: &Path) -> String {
+    #[cfg(unix)]
+    {
+        path.to_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("\0non-utf8:{}", unix_path_hex(path)))
+    }
+    #[cfg(not(unix))]
+    {
+        path.to_string_lossy().into_owned()
+    }
+}
+
 pub fn path_strings(paths: &[PathBuf]) -> Vec<String> {
-    paths
-        .iter()
-        .map(|p| p.to_string_lossy().to_string())
-        .collect()
+    paths.iter().map(|path| path_label(path)).collect()
+}
+
+pub fn path_identities(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().map(|path| path_identity(path)).collect()
+}
+
+#[cfg(unix)]
+fn unix_path_hex(path: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    let mut output = String::new();
+    for byte in path.as_os_str().as_bytes() {
+        output.push_str(&format!("{byte:02x}"));
+    }
+    output
 }
 
 pub fn hash_action(parts: &[&str]) -> String {

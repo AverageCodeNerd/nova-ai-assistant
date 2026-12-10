@@ -70,12 +70,10 @@ fn map_error(error: AutomationError) -> ApiError {
 }
 
 fn to_json<T: serde::Serialize>(value: T) -> Result<Json<Value>, ApiError> {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(|e| ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: e.to_string(),
-        })
+    serde_json::to_value(value).map(Json).map_err(|e| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: e.to_string(),
+    })
 }
 
 pub async fn status(

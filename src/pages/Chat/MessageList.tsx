@@ -1,11 +1,45 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { PrismLight as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import bash from "react-syntax-highlighter/dist/esm/languages/prism/bash";
+import css from "react-syntax-highlighter/dist/esm/languages/prism/css";
+import diff from "react-syntax-highlighter/dist/esm/languages/prism/diff";
+import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
+import json from "react-syntax-highlighter/dist/esm/languages/prism/json";
+import jsx from "react-syntax-highlighter/dist/esm/languages/prism/jsx";
+import markdown from "react-syntax-highlighter/dist/esm/languages/prism/markdown";
+import python from "react-syntax-highlighter/dist/esm/languages/prism/python";
+import rust from "react-syntax-highlighter/dist/esm/languages/prism/rust";
+import toml from "react-syntax-highlighter/dist/esm/languages/prism/toml";
+import tsx from "react-syntax-highlighter/dist/esm/languages/prism/tsx";
+import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
+import yaml from "react-syntax-highlighter/dist/esm/languages/prism/yaml";
 import type { ChatMessage } from "@/types/chat";
 import { User, Bot, Wrench, BookOpen, Sparkles } from "lucide-react";
 import "./MessageList.css";
+
+// PrismLight ships no grammars; register only common ones (plus aliases) to
+// keep the bundle small. Unregistered languages render as plain text.
+const LANGUAGES: Record<string, unknown> = {
+  bash, sh: bash, shell: bash, zsh: bash,
+  css,
+  diff,
+  javascript, js: javascript,
+  json,
+  jsx,
+  markdown, md: markdown,
+  python, py: python,
+  rust, rs: rust,
+  toml,
+  tsx,
+  typescript, ts: typescript,
+  yaml, yml: yaml,
+};
+for (const [name, grammar] of Object.entries(LANGUAGES)) {
+  SyntaxHighlighter.registerLanguage(name, grammar);
+}
 
 interface Props {
   messages: ChatMessage[];

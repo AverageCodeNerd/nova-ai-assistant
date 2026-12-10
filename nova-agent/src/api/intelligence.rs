@@ -146,7 +146,12 @@ pub async fn status(
     Query(query): Query<TokenQuery>,
 ) -> Result<Json<IntelligenceStatus>, ApiError> {
     require_auth(&state, &headers, query.token.as_deref(), None)?;
-    state.intelligence.status().await.map(Json).map_err(map_error)
+    state
+        .intelligence
+        .status()
+        .await
+        .map(Json)
+        .map_err(map_error)
 }
 
 pub async fn get_settings(
@@ -164,7 +169,12 @@ pub async fn update_settings(
     Query(query): Query<TokenQuery>,
     Json(body): Json<SettingsBody>,
 ) -> Result<Json<IntelligenceStartupConfig>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     state
         .intelligence
         .update_config(body.patch)
@@ -180,7 +190,10 @@ pub async fn list_decisions(
     require_auth(&state, &headers, query.token.as_deref(), None)?;
     state
         .intelligence
-        .decisions(query.outstanding.unwrap_or(false), query.limit.unwrap_or(100))
+        .decisions(
+            query.outstanding.unwrap_or(false),
+            query.limit.unwrap_or(100),
+        )
         .map(Json)
         .map_err(map_error)
 }
@@ -206,7 +219,11 @@ pub async fn get_decision(
     Query(query): Query<TokenQuery>,
 ) -> Result<Json<DecisionRequest>, ApiError> {
     require_auth(&state, &headers, query.token.as_deref(), None)?;
-    state.intelligence.decision(&id).map(Json).map_err(map_error)
+    state
+        .intelligence
+        .decision(&id)
+        .map(Json)
+        .map_err(map_error)
 }
 
 pub async fn resolve_decision(
@@ -261,7 +278,12 @@ pub async fn update_routing_preferences(
     Query(query): Query<TokenQuery>,
     Json(body): Json<RoutingPreferencesBody>,
 ) -> Result<Json<RoutingPreferences>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     state
         .intelligence
         .update_routing_preferences(body.preferences)
@@ -275,7 +297,12 @@ pub async fn select_model(
     Query(query): Query<TokenQuery>,
     Json(body): Json<SelectModelBody>,
 ) -> Result<Json<ModelRoute>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     let kind = RoutingTaskKind::parse(&body.task_kind);
     state
         .intelligence
@@ -291,7 +318,12 @@ pub async fn assemble_context(
     Query(query): Query<TokenQuery>,
     Json(body): Json<ContextBody>,
 ) -> Result<Json<ContextAssembly>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     state
         .intelligence
         .assemble_context(body.request)
@@ -305,7 +337,11 @@ pub async fn list_delegations(
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<Delegation>>, ApiError> {
     require_auth(&state, &headers, query.token.as_deref(), None)?;
-    let _ = state.intelligence.refresh_delegations().await.map_err(map_error)?;
+    let _ = state
+        .intelligence
+        .refresh_delegations()
+        .await
+        .map_err(map_error)?;
     state
         .intelligence
         .delegations(query.limit.unwrap_or(100))
@@ -334,7 +370,12 @@ pub async fn delegate(
     Json(request): Json<DelegationRequest>,
 ) -> Result<Json<Delegation>, ApiError> {
     let token = request.token.clone();
-    require_auth(&state, &headers, query.token.as_deref().or(token.as_deref()), None)?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref().or(token.as_deref()),
+        None,
+    )?;
     state
         .intelligence
         .delegate(request)
@@ -349,7 +390,12 @@ pub async fn refresh_delegations(
     Query(query): Query<TokenQuery>,
     Json(body): Json<crate::api::tasks::TokenBody>,
 ) -> Result<Json<Vec<Delegation>>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     state
         .intelligence
         .refresh_delegations()
@@ -378,7 +424,12 @@ pub async fn validate_plan(
     Query(query): Query<TokenQuery>,
     Json(body): Json<PlanBody>,
 ) -> Result<Json<Value>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     to_json(
         state
             .intelligence
@@ -393,7 +444,12 @@ pub async fn record_verification(
     Query(query): Query<TokenQuery>,
     Json(body): Json<RecordVerificationBody>,
 ) -> Result<Json<VerificationRecord>, ApiError> {
-    require_auth(&state, &headers, query.token.as_deref(), body.token.as_deref())?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref(),
+        body.token.as_deref(),
+    )?;
     let stage = VerificationStage::parse(&body.stage);
     state
         .intelligence
@@ -422,7 +478,12 @@ pub async fn record_feedback(
     Json(body): Json<FeedbackRequest>,
 ) -> Result<Json<Value>, ApiError> {
     let token = body.token.clone();
-    require_auth(&state, &headers, query.token.as_deref().or(token.as_deref()), None)?;
+    require_auth(
+        &state,
+        &headers,
+        query.token.as_deref().or(token.as_deref()),
+        None,
+    )?;
     let consent = state.privacy.can(LOCAL_MEMORY).unwrap_or(false);
     let (record, candidate) = state
         .intelligence

@@ -1,4 +1,7 @@
 use crate::security::split_authority;
+use nova_platform::fs::{read_private_file, require_private_file};
+#[cfg(not(windows))]
+use nova_platform::paths::{PlatformPaths, APP_DIR};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -97,8 +100,10 @@ impl ServerConfig {
     /// configuration is a hard startup error: security defaults must never be
     /// silently restored from a file the operator meant to customize.
     pub fn load(path: &Path) -> Result<(Self, PathBuf), String> {
-        let text = std::fs::read_to_string(path)
-            .map_err(|e| format!("cannot read server config {}: {e}", path.display()))?;
+        let bytes = read_private_file(path)
+            .map_err(|e| format!("cannot read server config safely {}: {e}", path.display()))?;
+        let text = String::from_utf8(bytes)
+            .map_err(|e| format!("server config {} is not valid UTF-8: {e}", path.display()))?;
         let config: Self = toml::from_str(&text)
             .map_err(|e| format!("invalid server config {}: {e}", path.display()))?;
         config.validate()?;
@@ -154,7 +159,9 @@ impl ServerConfig {
             return Err("security.request_body_limit_bytes must be at least 1024".to_string());
         }
         if self.security.auth_failures_before_lockout == 0 {
-            return Err("security.auth_failures_before_lockout must be greater than zero".to_string());
+            return Err(
+                "security.auth_failures_before_lockout must be greater than zero".to_string(),
+            );
         }
         if self.security.auth_lockout_seconds == 0 {
             return Err("security.auth_lockout_seconds must be greater than zero".to_string());
@@ -166,20 +173,43 @@ impl ServerConfig {
     /// credential-store behavior. The working directory must not change TLS
     /// semantics.
     pub fn validate_paths(&self, config_path: &Path) -> Result<(), String> {
-        if !self.server.tls_cert.trim().is_empty() && !self.tls_cert_path(config_path).is_file() {
-            return Err("server.tls_cert does not point to a readable file".to_string());
+        if !self.server.tls_cert.trim().is_empty() {
+            let path = self.tls_cert_path(config_path);
+            require_private_file(&path).map_err(|e| {
+                format!(
+                    "server.tls_cert {} is not a private file: {e}; on Linux run chmod 600 {}",
+                    path.display(),
+                    path.display()
+                )
+            })?;
         }
-        if !self.server.tls_key.trim().is_empty() && !self.tls_key_path(config_path).is_file() {
-            return Err("server.tls_key does not point to a readable file".to_string());
+        if !self.server.tls_key.trim().is_empty() {
+            let path = self.tls_key_path(config_path);
+            require_private_file(&path).map_err(|e| {
+                format!(
+                    "server.tls_key {} is not a private file: {e}; on Linux run chmod 600 {}",
+                    path.display(),
+                    path.display()
+                )
+            })?;
         }
         Ok(())
     }
 
-    pub fn default_path() -> PathBuf {
+    pub fn default_path() -> Result<PathBuf, String> {
         if let Some(value) = std::env::var_os("NOVA_SERVER_CONFIG") {
-            return PathBuf::from(value);
+            return Ok(PathBuf::from(value));
         }
-        PathBuf::from("nova-server.toml")
+        #[cfg(windows)]
+        {
+            Ok(PathBuf::from("nova-server.toml"))
+        }
+        #[cfg(not(windows))]
+        {
+            PlatformPaths::from_env()
+                .default_config_file(APP_DIR, "nova-server.toml")
+                .map_err(|e| format!("cannot resolve default server config path: {e}"))
+        }
     }
 
     pub fn engine_config_path(&self, config_path: &Path) -> PathBuf {
@@ -240,6 +270,7 @@ pub fn is_loopback_host(host: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nova_platform::fs::{ensure_private_dir, write_private_file};
 
     #[test]
     fn default_bind_is_loopback_and_secure() {
@@ -304,7 +335,7 @@ mod tests {
     #[test]
     fn remote_bind_host_must_be_allowed() {
         let mut config = ServerConfig::default();
-        config.server.host = "192.168.1.4".to_string();
+        config.server.host = "192.0.2.4".to_string();
         config.server.allow_remote = true;
         config.server.tls_cert = "cert.pem".to_string();
         config.server.tls_key = "key.pem".to_string();
@@ -312,19 +343,16 @@ mod tests {
             .validate()
             .unwrap_err()
             .contains("allowed_hosts must include"));
-        config.server.allowed_hosts = vec!["192.168.1.4:8765".to_string()];
+        config.server.allowed_hosts = vec!["192.0.2.4:8765".to_string()];
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn relative_tls_paths_resolve_from_config_file() {
-        let dir = std::env::temp_dir().join(format!(
-            "nova-tls-paths-{}",
-            uuid::Uuid::new_v4()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("cert.pem"), "cert").unwrap();
-        std::fs::write(dir.join("key.pem"), "key").unwrap();
+        let dir = std::env::temp_dir().join(format!("nova-tls-paths-{}", uuid::Uuid::new_v4()));
+        ensure_private_dir(&dir).unwrap();
+        write_private_file(&dir.join("cert.pem"), b"cert").unwrap();
+        write_private_file(&dir.join("key.pem"), b"key").unwrap();
         let config_path = dir.join("nova-server.toml");
         let mut config = ServerConfig::default();
         config.server.tls_cert = "cert.pem".to_string();
@@ -332,6 +360,29 @@ mod tests {
         assert!(config.validate_paths(&config_path).is_ok());
         assert_eq!(config.tls_cert_path(&config_path), dir.join("cert.pem"));
         assert_eq!(config.tls_key_path(&config_path), dir.join("key.pem"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn insecure_tls_key_is_rejected_with_actionable_error() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("nova-tls-insecure-{}", uuid::Uuid::new_v4()));
+        ensure_private_dir(&dir).unwrap();
+        write_private_file(&dir.join("cert.pem"), b"cert").unwrap();
+        let key = dir.join("key.pem");
+        write_private_file(&key, b"key").unwrap();
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let mut config = ServerConfig::default();
+        config.server.tls_cert = "cert.pem".to_string();
+        config.server.tls_key = "key.pem".to_string();
+        let error = config
+            .validate_paths(&dir.join("nova-server.toml"))
+            .unwrap_err();
+        assert!(error.contains("tls_key"), "{error}");
+        assert!(error.contains("chmod 600"), "{error}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

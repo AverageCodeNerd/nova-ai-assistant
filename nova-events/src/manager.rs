@@ -321,7 +321,11 @@ impl EventManager {
     pub fn delete_rule(&self, id: &str) -> Result<bool, EventError> {
         let deleted = self.store.delete_rule(id)?;
         if deleted {
-            self.emit("events.rule_deleted", "Monitor deleted", json!({ "id": id }));
+            self.emit(
+                "events.rule_deleted",
+                "Monitor deleted",
+                json!({ "id": id }),
+            );
         }
         Ok(deleted)
     }
@@ -558,7 +562,10 @@ fn signature_for_rule(rule: &EventRule) -> Result<Option<String>, EventError> {
     }
     entries.sort_unstable();
     entries.dedup();
-    Ok(Some(format!("{:016x}", fnv1a64(entries.join("\n").as_bytes()))))
+    Ok(Some(format!(
+        "{:016x}",
+        fnv1a64(entries.join("\n").as_bytes())
+    )))
 }
 
 fn collect_path(path: &Path, depth: u32, entries: &mut Vec<String>) -> Result<(), EventError> {
@@ -601,7 +608,11 @@ fn collect_git(path: &Path, depth: u32, entries: &mut Vec<String>) -> Result<(),
     let git = path.join(".git");
     if git.is_file() {
         let content = fs::read_to_string(&git)?;
-        entries.push(format!("g|{}|{}", git.display(), fnv1a64(content.as_bytes())));
+        entries.push(format!(
+            "g|{}|{}",
+            git.display(),
+            fnv1a64(content.as_bytes())
+        ));
         return Ok(());
     }
     if git.is_dir() {

@@ -10,6 +10,7 @@ import { NotificationProvider } from "@/state/NotificationContext";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { PrivacyGate } from "@/components/layout/PrivacyGate";
+import { StartupGate } from "@/components/layout/StartupGate";
 import { ChatPage } from "@/pages/Chat/ChatPage";
 import { TasksPage } from "@/pages/Tasks/TasksPage";
 import { MemoryPage } from "@/pages/Memory/MemoryPage";
@@ -40,17 +41,19 @@ function Workspace() {
 
 function Shell() {
   return (
-    <PrivacyGate>
-      <div className="app-shell">
-        <Sidebar />
-        <div className="app-main">
-          <TopBar />
-          <main className="app-content">
-            <Workspace />
-          </main>
+    <StartupGate>
+      <PrivacyGate>
+        <div className="app-shell">
+          <Sidebar />
+          <div className="app-main">
+            <TopBar />
+            <main className="app-content">
+              <Workspace />
+            </main>
+          </div>
         </div>
-      </div>
-    </PrivacyGate>
+      </PrivacyGate>
+    </StartupGate>
   );
 }
 

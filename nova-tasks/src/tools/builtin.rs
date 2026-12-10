@@ -1,13 +1,15 @@
 use super::{ToolContext, ToolHandler, ToolRegistry};
 use crate::errors::TaskError;
-use crate::paths::authorize_path;
+use crate::paths::{authorize_path, authorize_path_buf, path_label};
 use crate::permissions::validate_program;
+use crate::system_info::{DiskSpace, NativeSystemInfo, ProcessSnapshot, SystemInfoBackend};
 use crate::types::{Permission, ToolDefinition};
 use crate::validation::{object_schema, string_schema};
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 struct FsList;
@@ -19,9 +21,13 @@ struct FsEdit;
 struct FsMove;
 struct FsDelete;
 struct SystemInfo;
-struct SystemDisk;
+struct SystemDisk {
+    backend: Arc<dyn SystemInfoBackend>,
+}
 struct SystemDateTime;
-struct SystemProcesses;
+struct SystemProcesses {
+    backend: Arc<dyn SystemInfoBackend>,
+}
 struct ProjectInspect;
 struct ProjectGitStatus;
 struct ProjectSummarize;
@@ -33,47 +39,53 @@ pub fn register_all(registry: &ToolRegistry) -> Result<(), TaskError> {
     let to_property = string_schema(1);
 
     registry.register(
-        ToolDefinition::new("fs.list_directory", "List entries in an authorized directory.")
-            .permissions(vec![Permission::FsList])
-            .schemas(
-                object_schema(
-                    properties([("path", path_property.clone())]),
-                    vec!["path"],
-                ),
-                json!({ "type": "object", "required": ["entries"] }),
-            ),
+        ToolDefinition::new(
+            "fs.list_directory",
+            "List entries in an authorized directory.",
+        )
+        .permissions(vec![Permission::FsList])
+        .schemas(
+            object_schema(properties([("path", path_property.clone())]), vec!["path"]),
+            json!({ "type": "object", "required": ["entries"] }),
+        ),
         Box::new(FsList),
     )?;
     registry.register(
-        ToolDefinition::new("fs.read_file", "Read a UTF-8 file from an authorized directory.")
-            .permissions(vec![Permission::FsRead])
-            .schemas(
-                object_schema(
-                    properties([
-                        ("path", path_property.clone()),
-                        ("max_bytes", json!({ "type": "integer" })),
-                    ]),
-                    vec!["path"],
-                ),
-                json!({ "type": "object", "required": ["content"] }),
+        ToolDefinition::new(
+            "fs.read_file",
+            "Read a UTF-8 file from an authorized directory.",
+        )
+        .permissions(vec![Permission::FsRead])
+        .schemas(
+            object_schema(
+                properties([
+                    ("path", path_property.clone()),
+                    ("max_bytes", json!({ "type": "integer" })),
+                ]),
+                vec!["path"],
             ),
+            json!({ "type": "object", "required": ["content"] }),
+        ),
         Box::new(FsRead),
     )?;
     registry.register(
-        ToolDefinition::new("fs.search_files", "Search file paths inside an authorized directory.")
-            .permissions(vec![Permission::FsSearch])
-            .schemas(
-                object_schema(
-                    properties([
-                        ("path", path_property.clone()),
-                        ("pattern", string_schema(1)),
-                        ("max_results", json!({ "type": "integer" })),
-                        ("max_depth", json!({ "type": "integer" })),
-                    ]),
-                    vec!["path", "pattern"],
-                ),
-                json!({ "type": "object", "required": ["matches"] }),
+        ToolDefinition::new(
+            "fs.search_files",
+            "Search file paths inside an authorized directory.",
+        )
+        .permissions(vec![Permission::FsSearch])
+        .schemas(
+            object_schema(
+                properties([
+                    ("path", path_property.clone()),
+                    ("pattern", string_schema(1)),
+                    ("max_results", json!({ "type": "integer" })),
+                    ("max_depth", json!({ "type": "integer" })),
+                ]),
+                vec!["path", "pattern"],
             ),
+            json!({ "type": "object", "required": ["matches"] }),
+        ),
         Box::new(FsSearch),
     )?;
     registry.register(
@@ -86,80 +98,100 @@ pub fn register_all(registry: &ToolRegistry) -> Result<(), TaskError> {
         Box::new(FsStat),
     )?;
     registry.register(
-        ToolDefinition::new("fs.create_file", "Create a file inside a trusted directory.")
-            .permissions(vec![Permission::FsCreate])
-            .approval(true)
-            .schemas(
-                object_schema(
-                    properties([
-                        ("path", path_property.clone()),
-                        ("content", json!({ "type": "string" })),
-                        ("overwrite", json!({ "type": "boolean" })),
-                    ]),
-                    vec!["path", "content"],
-                ),
-                json!({ "type": "object", "required": ["created"] }),
+        ToolDefinition::new(
+            "fs.create_file",
+            "Create a file inside a trusted directory.",
+        )
+        .permissions(vec![Permission::FsCreate])
+        .approval(true)
+        .schemas(
+            object_schema(
+                properties([
+                    ("path", path_property.clone()),
+                    ("content", json!({ "type": "string" })),
+                    ("overwrite", json!({ "type": "boolean" })),
+                ]),
+                vec!["path", "content"],
             ),
+            json!({ "type": "object", "required": ["created"] }),
+        ),
         Box::new(FsCreate),
     )?;
     registry.register(
-        ToolDefinition::new("fs.edit_file", "Replace text in a file inside a trusted directory.")
-            .permissions(vec![Permission::FsEdit])
-            .approval(true)
-            .schemas(
-                object_schema(
-                    properties([
-                        ("path", path_property.clone()),
-                        ("find", string_schema(1)),
-                        ("replace", json!({ "type": "string" })),
-                    ]),
-                    vec!["path", "find", "replace"],
-                ),
-                json!({ "type": "object", "required": ["edited"] }),
+        ToolDefinition::new(
+            "fs.edit_file",
+            "Replace text in a file inside a trusted directory.",
+        )
+        .permissions(vec![Permission::FsEdit])
+        .approval(true)
+        .schemas(
+            object_schema(
+                properties([
+                    ("path", path_property.clone()),
+                    ("find", string_schema(1)),
+                    ("replace", json!({ "type": "string" })),
+                ]),
+                vec!["path", "find", "replace"],
             ),
+            json!({ "type": "object", "required": ["edited"] }),
+        ),
         Box::new(FsEdit),
     )?;
     registry.register(
-        ToolDefinition::new("fs.move_file", "Move or rename a file inside trusted directories.")
-            .permissions(vec![Permission::FsMove])
-            .approval(true)
-            .schemas(
-                object_schema(
-                    properties([
-                        ("from", from_property),
-                        ("to", to_property),
-                        ("overwrite", json!({ "type": "boolean" })),
-                    ]),
-                    vec!["from", "to"],
-                ),
-                json!({ "type": "object", "required": ["moved"] }),
+        ToolDefinition::new(
+            "fs.move_file",
+            "Move or rename a file inside trusted directories.",
+        )
+        .permissions(vec![Permission::FsMove])
+        .approval(true)
+        .schemas(
+            object_schema(
+                properties([
+                    ("from", from_property),
+                    ("to", to_property),
+                    ("overwrite", json!({ "type": "boolean" })),
+                ]),
+                vec!["from", "to"],
             ),
+            json!({ "type": "object", "required": ["moved"] }),
+        ),
         Box::new(FsMove),
     )?;
     registry.register(
-        ToolDefinition::new("fs.delete_file", "Delete a file inside a trusted directory.")
-            .permissions(vec![Permission::FsDelete])
-            .approval(true)
-            .schemas(
-                object_schema(properties([("path", path_property)]), vec!["path"]),
-                json!({ "type": "object", "required": ["deleted"] }),
-            ),
+        ToolDefinition::new(
+            "fs.delete_file",
+            "Delete a file inside a trusted directory.",
+        )
+        .permissions(vec![Permission::FsDelete])
+        .approval(true)
+        .schemas(
+            object_schema(properties([("path", path_property)]), vec!["path"]),
+            json!({ "type": "object", "required": ["deleted"] }),
+        ),
         Box::new(FsDelete),
     )?;
 
     registry.register(
-        ToolDefinition::new("system.os_info", "Report local operating system information.")
-            .permissions(vec![Permission::SystemInfo]),
+        ToolDefinition::new(
+            "system.os_info",
+            "Report local operating system information.",
+        )
+        .permissions(vec![Permission::SystemInfo]),
         Box::new(SystemInfo),
     )?;
     registry.register(
-        ToolDefinition::new("system.disk_space", "Report available disk space for a path.")
-            .permissions(vec![Permission::SystemDisk])
-            .schemas(
-                object_schema(properties([("path", string_schema(1))]), vec!["path"]),
-                json!({ "type": "object" }),
-            ),
-        Box::new(SystemDisk),
+        ToolDefinition::new(
+            "system.disk_space",
+            "Report available disk space for a path.",
+        )
+        .permissions(vec![Permission::SystemDisk])
+        .schemas(
+            object_schema(properties([("path", string_schema(1))]), vec!["path"]),
+            json!({ "type": "object" }),
+        ),
+        Box::new(SystemDisk {
+            backend: Arc::new(NativeSystemInfo::default()),
+        }),
     )?;
     registry.register(
         ToolDefinition::new("system.date_time", "Report the current local system time.")
@@ -167,13 +199,21 @@ pub fn register_all(registry: &ToolRegistry) -> Result<(), TaskError> {
         Box::new(SystemDateTime),
     )?;
     registry.register(
-        ToolDefinition::new("system.processes", "List a limited number of running applications.")
-            .permissions(vec![Permission::SystemProcess])
-            .schemas(
-                object_schema(properties([("limit", json!({ "type": "integer" }))]), vec![]),
-                json!({ "type": "object" }),
+        ToolDefinition::new(
+            "system.processes",
+            "List a limited number of running applications.",
+        )
+        .permissions(vec![Permission::SystemProcess])
+        .schemas(
+            object_schema(
+                properties([("limit", json!({ "type": "integer" }))]),
+                vec![],
             ),
-        Box::new(SystemProcesses),
+            json!({ "type": "object" }),
+        ),
+        Box::new(SystemProcesses {
+            backend: Arc::new(NativeSystemInfo::default()),
+        }),
     )?;
 
     registry.register(
@@ -195,12 +235,15 @@ pub fn register_all(registry: &ToolRegistry) -> Result<(), TaskError> {
         Box::new(ProjectGitStatus),
     )?;
     registry.register(
-        ToolDefinition::new("project.summarize", "Summarize project contents and structure.")
-            .permissions(vec![Permission::ProjectInspect])
-            .schemas(
-                object_schema(properties([("path", string_schema(1))]), vec!["path"]),
-                json!({ "type": "object" }),
-            ),
+        ToolDefinition::new(
+            "project.summarize",
+            "Summarize project contents and structure.",
+        )
+        .permissions(vec![Permission::ProjectInspect])
+        .schemas(
+            object_schema(properties([("path", string_schema(1))]), vec!["path"]),
+            json!({ "type": "object" }),
+        ),
         Box::new(ProjectSummarize),
     )?;
 
@@ -233,7 +276,10 @@ pub fn register_all(registry: &ToolRegistry) -> Result<(), TaskError> {
 }
 
 fn properties(values: impl IntoIterator<Item = (&'static str, Value)>) -> Map<String, Value> {
-    values.into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+    values
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
 }
 
 fn path_arg(input: &Value, field: &str, ctx: &ToolContext) -> Result<PathBuf, TaskError> {
@@ -260,8 +306,8 @@ impl ToolHandler for FsList {
             }
             let metadata = entry.metadata()?;
             entries.push(json!({
-                "name": entry.file_name().to_string_lossy(),
-                "path": entry.path().to_string_lossy(),
+                "name": path_label(Path::new(&entry.file_name())),
+                "path": path_label(&entry.path()),
                 "kind": if file_type.is_dir() { "directory" } else if file_type.is_file() { "file" } else { "other" },
                 "size": metadata.len(),
             }));
@@ -272,7 +318,7 @@ impl ToolHandler for FsList {
                 .unwrap_or_default()
                 .cmp(b["path"].as_str().unwrap_or_default())
         });
-        Ok(json!({ "path": path.to_string_lossy(), "entries": entries }))
+        Ok(json!({ "path": path_label(&path), "entries": entries }))
     }
 }
 
@@ -292,7 +338,7 @@ impl ToolHandler for FsRead {
         let truncated = bytes.len() as u64 > max_bytes;
         let bytes = &bytes[..(bytes.len().min(max_bytes as usize))];
         Ok(json!({
-            "path": path.to_string_lossy(),
+            "path": path_label(&path),
             "content": String::from_utf8_lossy(bytes),
             "truncated": truncated,
         }))
@@ -327,7 +373,7 @@ impl ToolHandler for FsSearch {
             &mut matches,
             &ctx.trusted_directories,
         )?;
-        Ok(json!({ "root": root.to_string_lossy(), "matches": matches }))
+        Ok(json!({ "root": path_label(&root), "matches": matches }))
     }
 }
 
@@ -353,18 +399,18 @@ fn search_dir(
             continue;
         }
         let path = entry.path();
-        if authorize_path(&path.to_string_lossy(), trusted).is_err() {
+        let Ok(authorized) = authorize_path_buf(&path, trusted) else {
             continue;
-        }
-        if path.to_string_lossy().contains(pattern) {
+        };
+        if path_label(&authorized).contains(pattern) {
             out.push(json!({
-                "path": path.to_string_lossy(),
+                "path": path_label(&authorized),
                 "kind": if file_type.is_dir() { "directory" } else { "file" },
             }));
         }
         if file_type.is_dir() {
             search_dir(
-                &path,
+                &authorized,
                 pattern,
                 depth + 1,
                 max_depth,
@@ -388,7 +434,7 @@ impl ToolHandler for FsStat {
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64);
         Ok(json!({
-            "path": path.to_string_lossy(),
+            "path": path_label(&path),
             "metadata": {
                 "exists": true,
                 "is_file": metadata.is_file(),
@@ -420,7 +466,7 @@ impl ToolHandler for FsCreate {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&path, content)?;
-        Ok(json!({ "created": true, "path": path.to_string_lossy() }))
+        Ok(json!({ "created": true, "path": path_label(&path) }))
     }
 }
 
@@ -442,7 +488,7 @@ impl ToolHandler for FsEdit {
         }
         let updated = original.replacen(find, replace, 1);
         std::fs::write(&path, updated)?;
-        Ok(json!({ "edited": true, "path": path.to_string_lossy() }))
+        Ok(json!({ "edited": true, "path": path_label(&path) }))
     }
 }
 
@@ -456,7 +502,9 @@ impl ToolHandler for FsMove {
             .and_then(Value::as_bool)
             .unwrap_or(false);
         if to.exists() && !overwrite {
-            return Err(TaskError::Conflict("destination already exists".to_string()));
+            return Err(TaskError::Conflict(
+                "destination already exists".to_string(),
+            ));
         }
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
@@ -464,8 +512,8 @@ impl ToolHandler for FsMove {
         std::fs::rename(&from, &to)?;
         Ok(json!({
             "moved": true,
-            "from": from.to_string_lossy(),
-            "to": to.to_string_lossy(),
+            "from": path_label(&from),
+            "to": path_label(&to),
         }))
     }
 }
@@ -480,7 +528,7 @@ impl ToolHandler for FsDelete {
             ));
         }
         std::fs::remove_file(&path)?;
-        Ok(json!({ "deleted": true, "path": path.to_string_lossy() }))
+        Ok(json!({ "deleted": true, "path": path_label(&path) }))
     }
 }
 
@@ -504,52 +552,18 @@ impl ToolHandler for SystemDisk {
             .get("path")
             .and_then(Value::as_str)
             .ok_or_else(|| TaskError::Invalid("path is required".to_string()))?;
-        let (available, total, free) = disk_space(path)?;
+        let space = disk_space(path, self.backend.as_ref())?;
         Ok(json!({
             "path": path,
-            "available_bytes": available,
-            "total_bytes": total,
-            "free_bytes": free,
+            "available_bytes": space.available_bytes,
+            "total_bytes": space.total_bytes,
+            "free_bytes": space.free_bytes,
         }))
     }
 }
 
-#[cfg(windows)]
-fn disk_space(path: &str) -> Result<(u64, u64, u64), TaskError> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-    let wide: Vec<u16> = std::ffi::OsStr::new(path)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
-    let mut available = 0u64;
-    let mut total = 0u64;
-    let mut free = 0u64;
-    let ok = unsafe {
-        GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, &mut total, &mut free)
-    };
-    if ok == 0 {
-        return Err(TaskError::Invalid(format!(
-            "cannot read disk space for {path}"
-        )));
-    }
-    Ok((available, total, free))
-}
-
-#[cfg(not(windows))]
-fn disk_space(path: &str) -> Result<(u64, u64, u64), TaskError> {
-    let output = std::process::Command::new("df")
-        .args(["-PB1", path])
-        .output()?;
-    let line = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .nth(1)
-        .ok_or_else(|| TaskError::Invalid("unexpected df output".to_string()))?;
-    let parts: Vec<&str> = line.split_whitespace().collect();
-    let total = parts.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
-    let used = parts.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
-    let free = parts.get(3).and_then(|v| v.parse().ok()).unwrap_or(0);
-    Ok((free, total, total.saturating_sub(used)))
+fn disk_space(path: &str, backend: &dyn SystemInfoBackend) -> Result<DiskSpace, TaskError> {
+    backend.disk_space(Path::new(path))
 }
 
 #[async_trait]
@@ -602,43 +616,22 @@ impl ToolHandler for SystemProcesses {
             .and_then(Value::as_u64)
             .unwrap_or(25)
             .min(100) as usize;
-        #[cfg(windows)]
-        let output = std::process::Command::new("tasklist")
-            .args(["/FO", "CSV", "/NH"])
-            .output()?;
-        #[cfg(not(windows))]
-        let output = std::process::Command::new("ps")
-            .args(["-eo", "pid=,comm="])
-            .output()?;
-        let text = String::from_utf8_lossy(&output.stdout);
-        let mut processes = Vec::new();
-        for line in text.lines().take(limit) {
-            #[cfg(windows)]
-            {
-                let fields: Vec<String> = line
-                    .split(',')
-                    .map(|v| v.trim().trim_matches('"').to_string())
-                    .collect();
-                if let Some(name) = fields.first() {
-                    processes.push(json!({
-                        "name": name,
-                        "pid": fields.get(1).cloned().unwrap_or_default(),
-                    }));
-                }
-            }
-            #[cfg(not(windows))]
-            {
-                let fields: Vec<&str> = line.split_whitespace().collect();
-                if let Some(name) = fields.get(1) {
-                    processes.push(json!({
-                        "name": name,
-                        "pid": fields.first().copied().unwrap_or_default(),
-                    }));
-                }
-            }
-        }
-        Ok(json!({ "processes": processes, "truncated": text.lines().count() > limit }))
+        let snapshot = process_snapshot(limit, self.backend.as_ref())?;
+        Ok(json!({
+            "processes": snapshot.processes.iter().map(|process| json!({
+                "name": process.name,
+                "pid": process.pid,
+            })).collect::<Vec<_>>(),
+            "truncated": snapshot.truncated,
+        }))
     }
+}
+
+fn process_snapshot(
+    limit: usize,
+    backend: &dyn SystemInfoBackend,
+) -> Result<ProcessSnapshot, TaskError> {
+    backend.processes(limit)
 }
 
 #[async_trait]
@@ -646,7 +639,9 @@ impl ToolHandler for ProjectInspect {
     async fn execute(&self, ctx: ToolContext, input: Value) -> Result<Value, TaskError> {
         let path = path_arg(&input, "path", &ctx)?;
         if !path.is_dir() {
-            return Err(TaskError::Invalid("project path is not a directory".to_string()));
+            return Err(TaskError::Invalid(
+                "project path is not a directory".to_string(),
+            ));
         }
         let markers = [
             "Cargo.toml",
@@ -667,12 +662,17 @@ impl ToolHandler for ProjectInspect {
         let mut name = None;
         let package_json = path.join("package.json");
         if package_json.is_file() {
-            if let Ok(value) = serde_json::from_str::<Value>(&std::fs::read_to_string(package_json)?) {
-                name = value.get("name").and_then(Value::as_str).map(str::to_string);
+            if let Ok(value) =
+                serde_json::from_str::<Value>(&std::fs::read_to_string(package_json)?)
+            {
+                name = value
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
             }
         }
         Ok(json!({
-            "path": path.to_string_lossy(),
+            "path": path_label(&path),
             "markers": detected,
             "package_name": name,
             "top_level": top_level_entries(&path)?,
@@ -688,11 +688,16 @@ fn top_level_entries(path: &Path) -> Result<Vec<Value>, TaskError> {
             continue;
         }
         entries.push(json!({
-            "name": entry.file_name().to_string_lossy(),
+            "name": path_label(Path::new(&entry.file_name())),
             "kind": if entry.file_type()?.is_dir() { "directory" } else { "file" },
         }));
     }
-    entries.sort_by(|a, b| a["name"].as_str().unwrap_or_default().cmp(b["name"].as_str().unwrap_or_default()));
+    entries.sort_by(|a, b| {
+        a["name"]
+            .as_str()
+            .unwrap_or_default()
+            .cmp(b["name"].as_str().unwrap_or_default())
+    });
     Ok(entries)
 }
 
@@ -701,7 +706,9 @@ impl ToolHandler for ProjectGitStatus {
     async fn execute(&self, ctx: ToolContext, input: Value) -> Result<Value, TaskError> {
         let path = path_arg(&input, "path", &ctx)?;
         if !path.join(".git").exists() {
-            return Err(TaskError::Invalid("path is not a Git repository".to_string()));
+            return Err(TaskError::Invalid(
+                "path is not a Git repository".to_string(),
+            ));
         }
         let output = tokio::process::Command::new("git")
             .args(["status", "--porcelain=v1", "--branch"])
@@ -711,10 +718,12 @@ impl ToolHandler for ProjectGitStatus {
             .output()
             .await?;
         if !output.status.success() {
-            return Err(TaskError::Tool(String::from_utf8_lossy(&output.stderr).to_string()));
+            return Err(TaskError::Tool(
+                String::from_utf8_lossy(&output.stderr).to_string(),
+            ));
         }
         Ok(json!({
-            "path": path.to_string_lossy(),
+            "path": path_label(&path),
             "status": String::from_utf8_lossy(&output.stdout),
         }))
     }
@@ -724,12 +733,13 @@ impl ToolHandler for ProjectGitStatus {
 impl ToolHandler for ProjectSummarize {
     async fn execute(&self, ctx: ToolContext, input: Value) -> Result<Value, TaskError> {
         let path = path_arg(&input, "path", &ctx)?;
-        let mut extensions: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+        let mut extensions: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
         let mut file_count = 0usize;
         count_extensions(&path, &path, 0, 5, &mut extensions, &mut file_count)?;
         let top = top_level_entries(&path)?;
         Ok(json!({
-            "path": path.to_string_lossy(),
+            "path": path_label(&path),
             "file_count": file_count,
             "extensions": extensions,
             "top_level": top,
@@ -761,7 +771,7 @@ fn count_extensions(
             *file_count += 1;
             let ext = path
                 .extension()
-                .map(|e| format!(".{}", e.to_string_lossy()))
+                .map(|e| format!(".{}", path_label(Path::new(e))))
                 .unwrap_or_else(|| "(none)".to_string());
             *extensions.entry(ext).or_insert(0) += 1;
         }
@@ -781,12 +791,8 @@ impl ToolHandler for CommandExecute {
         if std::path::PathBuf::from(program).is_absolute() {
             authorize_path(program, &ctx.trusted_directories)?;
         }
-        let args: Vec<String> = serde_json::from_value(
-            input
-                .get("args")
-                .cloned()
-                .unwrap_or_else(|| json!([])),
-        )?;
+        let args: Vec<String> =
+            serde_json::from_value(input.get("args").cloned().unwrap_or_else(|| json!([])))?;
         let cwd = path_arg(&input, "cwd", &ctx)?;
         if !cwd.is_dir() {
             return Err(TaskError::Invalid("cwd is not a directory".to_string()));
@@ -794,12 +800,18 @@ impl ToolHandler for CommandExecute {
         let mut command = tokio::process::Command::new(program);
         command.args(&args).current_dir(&cwd);
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = command.spawn().map_err(|e| {
-            TaskError::Tool(format!("failed to start {program}: {e}"))
-        })?;
+        let mut child = command
+            .spawn()
+            .map_err(|e| TaskError::Tool(format!("failed to start {program}: {e}")))?;
         use tokio::io::AsyncReadExt;
-        let mut stdout_pipe = child.stdout.take().ok_or_else(|| TaskError::Tool("missing stdout pipe".to_string()))?;
-        let mut stderr_pipe = child.stderr.take().ok_or_else(|| TaskError::Tool("missing stderr pipe".to_string()))?;
+        let mut stdout_pipe = child
+            .stdout
+            .take()
+            .ok_or_else(|| TaskError::Tool("missing stdout pipe".to_string()))?;
+        let mut stderr_pipe = child
+            .stderr
+            .take()
+            .ok_or_else(|| TaskError::Tool("missing stderr pipe".to_string()))?;
         let timeout = std::time::Duration::from_millis(ctx.command_timeout_ms.max(1));
         let run = async {
             let status = child.wait().await?;
@@ -826,11 +838,70 @@ impl ToolHandler for CommandExecute {
         };
         Ok(json!({
             "command": [{ "program": program, "args": args }],
-            "cwd": cwd.to_string_lossy(),
+            "cwd": path_label(&cwd),
             "stdout": String::from_utf8_lossy(&stdout_bytes),
             "stderr": String::from_utf8_lossy(&stderr_bytes),
             "exit_code": status.code(),
             "success": status.success(),
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SystemDisk, SystemProcesses, ToolContext, ToolHandler};
+    use crate::errors::TaskError;
+    use crate::system_info::{DiskSpace, ProcessSnapshot, SystemInfoBackend};
+    use serde_json::json;
+    use std::path::Path;
+    use std::sync::Arc;
+
+    struct FailingBackend;
+
+    impl SystemInfoBackend for FailingBackend {
+        fn disk_space(&self, _path: &Path) -> Result<DiskSpace, TaskError> {
+            Err(TaskError::Unavailable("injected disk failure".to_string()))
+        }
+
+        fn processes(&self, _limit: usize) -> Result<ProcessSnapshot, TaskError> {
+            Err(TaskError::Unavailable(
+                "injected process failure".to_string(),
+            ))
+        }
+    }
+
+    fn context() -> ToolContext {
+        ToolContext {
+            task_id: "task".to_string(),
+            step_id: "step".to_string(),
+            trusted_directories: Vec::new(),
+            working_directory: None,
+            command_timeout_ms: 1_000,
+            cancellation: Default::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn system_disk_tool_propagates_backend_failure_without_zero_values() {
+        let tool = SystemDisk {
+            backend: Arc::new(FailingBackend),
+        };
+        let error = tool
+            .execute(context(), json!({ "path": "/tmp" }))
+            .await
+            .expect_err("backend failure must not become zero disk space");
+        assert!(error.to_string().contains("injected disk failure"));
+    }
+
+    #[tokio::test]
+    async fn system_processes_tool_propagates_backend_failure_without_empty_success() {
+        let tool = SystemProcesses {
+            backend: Arc::new(FailingBackend),
+        };
+        let error = tool
+            .execute(context(), json!({ "limit": 5 }))
+            .await
+            .expect_err("backend failure must not become an empty process list");
+        assert!(error.to_string().contains("injected process failure"));
     }
 }

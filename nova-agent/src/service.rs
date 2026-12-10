@@ -1,9 +1,14 @@
 use crate::config::AgentConfig;
+use crate::restart::{ChildSpawner, RestartError, RestartProcess};
 use fs2::FileExt;
+use nova_platform::{
+    fs::{ensure_private_dir, open_private_lock_file},
+    startup::{spawn_detached, StartupDescriptor, StartupManager, StartupMechanism},
+};
 use serde::{Deserialize, Serialize};
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Child;
 
 /// Process-wide singleton guard. The OS releases the lock when the process
 /// exits, including after a crash, so no stale PID file can block recovery.
@@ -29,15 +34,11 @@ impl InstanceGuard {
         let mut locks = Vec::new();
         for directory in directories {
             let dir = directory?;
-            std::fs::create_dir_all(&dir)
-                .map_err(|e| format!("cannot create data directory {}: {e}", dir.display()))?;
+            ensure_private_dir(&dir)
+                .map_err(|e| format!("cannot secure data directory {}: {e}", dir.display()))?;
             let path = dir.join("agent.lock");
-            let file = OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(false)
-                .open(&path)
-                .map_err(|e| format!("cannot open agent lock {}: {e}", path.display()))?;
+            let file = open_private_lock_file(&path)
+                .map_err(|e| format!("cannot open private agent lock {}: {e}", path.display()))?;
             file.try_lock_exclusive().map_err(|_| {
                 format!(
                     "another NOVA instance is already using data directory {}",
@@ -47,6 +48,19 @@ impl InstanceGuard {
             locks.push(file);
         }
         Ok(Self { _locks: locks })
+    }
+}
+
+impl Drop for InstanceGuard {
+    /// Release explicitly instead of relying on `close`. A child spawned on
+    /// another thread briefly shares this process's descriptor table between
+    /// fork and exec; closing our descriptor would leave the flock held by
+    /// that transient copy. `LOCK_UN` acts on the open file description, so
+    /// the lock is released immediately regardless of such copies.
+    fn drop(&mut self) {
+        for lock in &self._locks {
+            let _ = FileExt::unlock(lock);
+        }
     }
 }
 
@@ -61,17 +75,21 @@ pub struct ServiceStatus {
     pub message: Option<String>,
 }
 
+/// Public startup facade. Platform-specific service-manager behavior lives in
+/// `nova-platform::startup`; this type preserves the established API shape and
+/// Windows task identity while adding Linux user-level startup support.
 #[derive(Debug, Clone)]
 pub struct ServiceManager {
     task_name: String,
     headless_executable: PathBuf,
     config_path: PathBuf,
+    startup: StartupManager,
 }
 
 impl ServiceManager {
     pub fn new(config: &AgentConfig) -> Result<Self, String> {
-        let current = std::env::current_exe()
-            .map_err(|e| format!("cannot resolve agent executable: {e}"))?;
+        let current =
+            std::env::current_exe().map_err(|e| format!("cannot resolve agent executable: {e}"))?;
         let exe_name = if cfg!(windows) {
             "nova-agent-headless.exe"
         } else {
@@ -86,34 +104,34 @@ impl ServiceManager {
             config.tasks_dir_identity()?
         );
         let hash = fnv1a64(identity.as_bytes());
+        let task_name = format!("NOVA Agent {hash:016x}");
+        let startup = StartupManager::new(StartupDescriptor {
+            id: task_name.clone(),
+            label: "NOVA Agent".to_string(),
+            executable: headless_executable.clone(),
+            config_path: config_path.clone(),
+        });
         Ok(Self {
-            task_name: format!("NOVA Agent {hash:016x}"),
+            task_name,
             headless_executable,
             config_path,
+            startup,
         })
     }
 
     pub fn status(&self) -> ServiceStatus {
-        let output = self.query_task();
-        let (installed, running, message) = match output {
-            Some(text) => {
-                let running = text.lines().any(|line| {
-                    let line = line.trim();
-                    line.starts_with("Status:")
-                        && line.to_lowercase().contains("running")
-                });
-                (true, running, None)
+        let startup_status = self.startup.status();
+        let message = startup_status.message.map(|message| {
+            if startup_status.mechanism == StartupMechanism::WindowsTaskScheduler {
+                message
+            } else {
+                format!("{}: {message}", startup_status.mechanism)
             }
-            None => (
-                false,
-                false,
-                Some("No user-level logon task is installed.".to_string()),
-            ),
-        };
+        });
         ServiceStatus {
-            installed,
-            running,
-            startup_enabled: installed,
+            installed: startup_status.installed,
+            running: startup_status.running,
+            startup_enabled: startup_status.enabled,
             task_name: self.task_name.clone(),
             headless_executable: self.headless_executable.to_string_lossy().to_string(),
             config_path: self.config_path.to_string_lossy().to_string(),
@@ -121,106 +139,47 @@ impl ServiceManager {
         }
     }
 
-    /// Install an explicit, user-level logon task. This does not require
-    /// administrator privileges and does not change any task permissions.
+    /// Install user-level automatic startup. Repeating this operation is safe
+    /// and preserves the existing Windows Task Scheduler identity/commands.
     pub fn install(&self) -> Result<ServiceStatus, String> {
-        if !cfg!(windows) {
-            return Err("startup integration is currently Windows-only".to_string());
-        }
-        if !self.headless_executable.exists() {
+        self.startup.register().map(|_| self.status())
+    }
+
+    pub fn uninstall(&self) -> Result<ServiceStatus, String> {
+        self.startup.unregister().map(|_| self.status())
+    }
+
+    pub fn enable(&self) -> Result<ServiceStatus, String> {
+        self.startup.enable().map(|_| self.status())
+    }
+
+    pub fn disable(&self) -> Result<ServiceStatus, String> {
+        self.startup.disable().map(|_| self.status())
+    }
+
+    /// Spawn a detached headless agent and return its handle for bounded startup
+    /// liveness checks. Dropping the handle does not stop the child.
+    pub fn start_process(&self) -> Result<Child, String> {
+        if !self.headless_executable.is_file() {
             return Err(format!(
                 "headless executable not found: {}",
                 self.headless_executable.display()
             ));
         }
-        let command = format!(
-            "{} --config={}",
-            quote_windows_arg(&self.headless_executable.to_string_lossy()),
-            quote_windows_arg(&self.config_path.to_string_lossy())
-        );
-        let output = Command::new("schtasks")
-            .args([
-                "/Create",
-                "/SC",
-                "ONLOGON",
-                "/RL",
-                "LIMITED",
-                "/TN",
-                &self.task_name,
-                "/TR",
-                &command,
-                "/F",
-            ])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| format!("failed to run schtasks: {e}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "schtasks create failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
-        Ok(self.status())
-    }
-
-    pub fn uninstall(&self) -> Result<ServiceStatus, String> {
-        if !cfg!(windows) {
-            return Err("startup integration is currently Windows-only".to_string());
-        }
-        let output = Command::new("schtasks")
-            .args(["/Delete", "/TN", &self.task_name, "/F"])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| format!("failed to run schtasks: {e}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "schtasks delete failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
-        Ok(self.status())
+        spawn_detached(&self.headless_executable, &self.config_path)
     }
 
     /// Start a detached headless agent immediately using the same config.
     pub fn start(&self) -> Result<ServiceStatus, String> {
-        if !self.headless_executable.exists() {
-            return Err(format!(
-                "headless executable not found: {}",
-                self.headless_executable.display()
-            ));
-        }
-        let mut command = Command::new(&self.headless_executable);
-        command.arg(format!("--config={}", self.config_path.display()));
-        command.stdout(Stdio::null()).stderr(Stdio::null()).stdin(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const DETACHED_PROCESS: u32 = 0x0000_0008;
-            const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-            command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
-        }
-        command
-            .spawn()
-            .map_err(|e| format!("failed to start headless agent: {e}"))?;
+        let _child = self.start_process()?;
         Ok(self.status())
     }
+}
 
-    fn query_task(&self) -> Option<String> {
-        if !cfg!(windows) {
-            return None;
-        }
-        let output = Command::new("schtasks")
-            .args(["/Query", "/TN", &self.task_name, "/FO", "LIST", "/V"])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        Some(String::from_utf8_lossy(&output.stdout).to_string())
+impl ChildSpawner for ServiceManager {
+    fn spawn(&self) -> Result<Box<dyn RestartProcess>, RestartError> {
+        let child = self.start_process().map_err(RestartError::Spawn)?;
+        Ok(Box::new(child))
     }
 }
 
@@ -233,6 +192,13 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     hash
 }
 
-fn quote_windows_arg(value: &str) -> String {
-    format!("\"{}\"", value.replace('"', "\\\""))
+#[cfg(test)]
+mod tests {
+    use super::fnv1a64;
+
+    #[test]
+    fn task_identity_hash_is_stable() {
+        let identity = b"127.0.0.1|8787|C:/Users/Ada/.nova/tasks";
+        assert_eq!(fnv1a64(identity), 0x96195b5fd5bc3ba5);
+    }
 }

@@ -79,11 +79,11 @@ For a beginner-friendly LAN setup:
 
 1. Put a real certificate and private key on the **server computer**. The certificate must match the name or IP address the dashboard will type into **Server address**. Self-signed certificates work only if the dashboard computer trusts the issuing CA.
 2. Add both the bare name and the name with port to `allowed_hosts`, for example `nova.internal` and `nova.internal:8765`. Host checking is exact; a wrong name or port is rejected.
-3. Add the dashboard's exact browser origin to `allowed_origins`. The packaged desktop app normally uses `http://tauri.localhost`; a browser dashboard uses its actual `https://...` origin. Do not use wildcards.
+3. Add the dashboard's exact browser origin to `allowed_origins`. The Windows packaged desktop app normally uses `http://tauri.localhost`; a browser dashboard uses its actual `https://...` origin. On Linux/WebKitGTK the exact origin has not been captured yet: observe it on the target desktop and add only that literal value. Do not use wildcards or `null` as a workaround.
 4. Start `nova-server.exe --config nova-server.toml`. Watch the JSON log for `nova-server listening` and confirm `/health` returns `200` from the server machine.
 5. Open firewall/router access yourself if you want other machines to reach it. NOVA never opens firewall ports, configures a router, uses UPnP, or starts a Windows service for you.
 
-Never use `http://` for a non-loopback server address. The dashboard rejects it. Invalid certificates, wrong hostnames, and untrusted CAs must fail; do not disable certificate validation to work around them. Phase 8.3 validated strict TLS with a temporary local CA, not a real EliteBook-issued certificate.
+Never use `http://` for a non-loopback server address. The dashboard rejects it. Invalid certificates, wrong hostnames, and untrusted CAs must fail; do not disable certificate validation to work around them. Phase 8.3 validated strict TLS with a temporary local CA, not a real second-laptop-issued certificate.
 
 ## Dashboard mode
 
@@ -106,7 +106,7 @@ If the credential lacks the `clients` permission, client records and management 
 | Dashboard shows `Server disconnected` | Server stopped, address wrong, or network path blocked | Confirm `nova-server.exe` is running, `/health` returns `200` on the server host, and the dashboard URL matches `allowed_hosts` exactly. NOVA does not open firewall/router ports for you. |
 | Browser TLS warning or handshake failure | Certificate name/IP mismatch or CA not trusted | Use the same name/IP in the URL and certificate SANs, and trust the issuing CA on the dashboard machine. Do not disable validation. |
 | `400 unaccepted Host header` | URL host/port does not match `allowed_hosts` | Add the exact host and host:port entries used by the dashboard. Chromium/WebView2 may use HTTP/2 `:authority`; NOVA validates it the same way as `Host`. |
-| `403 unaccepted Origin header` | Dashboard origin not in `allowed_origins` | Add the exact origin shown by the browser, e.g. `http://tauri.localhost` for the packaged desktop app. |
+| `403 unaccepted Origin header` | Dashboard origin not in `allowed_origins` | Add the exact origin shown by the browser. Windows desktop uses `http://tauri.localhost`; capture the literal Linux/WebKitGTK origin on the target desktop before adding it. Never add `*` or `null`. |
 | `403 client permission ... required` | Token lacks that permission | Use a token with the needed permission, or create a separate least-privilege client. Do not reuse an admin token for routine dashboards. |
 | `429 authentication temporarily locked` | Too many failed credentials from the same peer | Wait for `Retry-After`, then use the correct token. Avoid repeated guessing. |
 | Models unavailable or tasks fail `503` | Ollama is not running on the server host | Start Ollama on the **server computer** and confirm a local model is installed. NOVA does not call another inference machine. |
@@ -118,7 +118,7 @@ If the credential lacks the `clients` permission, client records and management 
 - Client credentials are per dashboard/integration. There is no full per-client data isolation inside the engine/task stores; permissions control API access, not separate databases.
 - Only one runtime may write a given data root at a time. A second instance using the same directories exits with a lock error.
 - NOVA does not install a Windows service, change firewall rules, configure routers, or use UPnP. Those are explicit operator responsibilities.
-- Real two-machine EliteBook validation was BLOCKED in Phase 8.3; only a strictly validated simulated remote server on one machine was tested.
+- Real two-machine (second laptop) validation was BLOCKED in Phase 8.3; only a strictly validated simulated remote server on one machine was tested.
 
 ## Backup, restore, and update
 
@@ -130,6 +130,61 @@ If the credential lacks the `clients` permission, client records and management 
 
 Close the application, then remove the executable and, if you no longer need local data, the data directory (`~/.nova` by default for the agent, the app-data directory for standalone desktop, or the directories configured in `nova-agent.toml`). Optional logon tasks created by the older `/v1/service/*` API are not installed automatically and must be removed explicitly if present.
 
+### Linux desktop build prerequisites (source build)
+
+Tauri v2 builds against WebKitGTK 4.1 and GTK 3. On Debian 13/Ubuntu, install
+the native toolchain and runtime libraries before `npm run build:desktop`:
+
+```sh
+sudo apt update
+sudo apt install -y build-essential pkg-config curl wget file \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+  librsvg2-dev libxdo-dev xdg-desktop-portal \
+  xdg-desktop-portal-kde fonts-noto-core fonts-noto-mono
+```
+
+For a GNOME/GTK session use `xdg-desktop-portal-gtk` instead of (or in addition
+to) `xdg-desktop-portal-kde`. NOVA's outbound TLS uses rustls and does not
+require OpenSSL development headers solely for HTTP clients. Runtime hosts
+need `libwebkit2gtk-4.1-0`, `libgtk-3-0`, `libayatana-appindicator3-1`,
+`xdg-desktop-portal`, and the matching portal backend. Package names on Fedora
+are `webkit2gtk4.1-devel`, `gtk3-devel`, `libappindicator-gtk3-devel`,
+`librsvg2-devel`, `xdg-desktop-portal-kde`, and the Noto font packages. Native
+Fedora/KDE Plasma validation was not performed in this snapshot.
+
+WSLg can compile and run Linux binaries but is not a native KDE Plasma Wayland
+session. It does not prove portal dialog, clipboard, tray/window-identity, or
+exact WebKitGTK `Origin` behavior.
+
+### Linux per-user install (app launcher)
+
+To use NOVA like a normal app, build and install it for your user (no root):
+
+```sh
+scripts/install-linux-user.sh            # builds, then installs
+scripts/install-linux-user.sh --skip-build   # reinstall the last build
+scripts/uninstall-linux-user.sh          # removes it; keeps your data
+```
+
+This installs `~/.local/bin/nova`, icons under
+`~/.local/share/icons/hicolor/*/apps/com.nova.app.png`, and the launcher entry
+`~/.local/share/applications/com.nova.app.desktop` (`StartupWMClass=nova`,
+because the window's Wayland app ID is the binary name). It is not a
+distribution package; RPM/DEB packaging is roadmap item L7 and not started.
+
+On every launch the desktop app shows a short **startup check**: the embedded
+engine, the data folders (write probe), Ollama reachability, and installed
+models (plus the configured `tasks.default_model`, if any). When everything
+passes it opens the workspace automatically; otherwise it lists each problem
+with a fix hint, **Retry**, and **Continue anyway**. If the engine itself
+fails to start (for example a data-directory lock held by another NOVA), the
+window still opens and shows the error with **Retry** instead of exiting.
+
+Launching NOVA again while it is open does not start a second copy
+(single-instance plugin). The running copy asks the compositor to focus its
+window; Hyprland ignores such requests unless `misc:focus_on_activate` is
+enabled, so on Hyprland switch to the existing window yourself.
+
 ## Building from source
 
 ```text
@@ -137,6 +192,7 @@ npm run build:desktop     # frontend + tauri bundle -> nova-desktop.exe
 npm run build:server      # nova-server/Cargo.toml -> nova-server.exe
 npm run test:rust
 npm run test:frontend
+scripts/install-linux-user.sh   # Linux: build + install into the app launcher
 ```
 
 There is no root Cargo workspace; each crate has its own manifest.

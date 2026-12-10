@@ -1,5 +1,6 @@
 use crate::errors::MemoryError;
 use crate::types::MemorySettings;
+use nova_platform::fs::{ensure_private_dir, read_private_file, write_private_file};
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
@@ -19,7 +20,8 @@ impl MemorySettings {
     pub fn load(directory: &str, embedding_model: Option<String>) -> Result<Self, MemoryError> {
         let path = Path::new(directory).join(SETTINGS_FILE);
         let mut settings = if path.exists() {
-            let text = std::fs::read_to_string(&path).map_err(|e| MemoryError::Io(e.to_string()))?;
+            let bytes = read_private_file(&path).map_err(|e| MemoryError::Io(e.to_string()))?;
+            let text = String::from_utf8(bytes).map_err(|e| MemoryError::Invalid(e.to_string()))?;
             match toml::from_str::<SettingsFile>(&text) {
                 Ok(file) => file.settings,
                 Err(e) => return Err(MemoryError::Invalid(format!("invalid memory.toml: {e}"))),
@@ -48,13 +50,14 @@ impl MemorySettings {
     /// Persist settings into the portable memory directory.
     pub fn save(&self) -> Result<(), MemoryError> {
         let root = normalize_directory(&self.directory)?;
-        std::fs::create_dir_all(&root).map_err(|e| MemoryError::Io(e.to_string()))?;
+        ensure_private_dir(Path::new(&root)).map_err(|e| MemoryError::Io(e.to_string()))?;
         let file = SettingsFile {
             version: 1,
             settings: self.clone(),
         };
-        let text = toml::to_string_pretty(&file).map_err(|e| MemoryError::Invalid(e.to_string()))?;
-        std::fs::write(PathBuf::from(root).join(SETTINGS_FILE), text)
+        let text =
+            toml::to_string_pretty(&file).map_err(|e| MemoryError::Invalid(e.to_string()))?;
+        write_private_file(&PathBuf::from(root).join(SETTINGS_FILE), text.as_bytes())
             .map_err(|e| MemoryError::Io(e.to_string()))
     }
 
@@ -69,10 +72,14 @@ impl MemorySettings {
 pub fn normalize_directory(value: &str) -> Result<String, MemoryError> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
-        return Err(MemoryError::Invalid("memory directory cannot be empty".into()));
+        return Err(MemoryError::Invalid(
+            "memory directory cannot be empty".into(),
+        ));
     }
     if trimmed.contains('\0') {
-        return Err(MemoryError::Invalid("memory directory contains an invalid character".into()));
+        return Err(MemoryError::Invalid(
+            "memory directory contains an invalid character".into(),
+        ));
     }
     let input = Path::new(trimmed);
     let absolute = if input.is_absolute() {

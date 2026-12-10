@@ -63,19 +63,17 @@ fn map_error(error: PrivacyError) -> ApiError {
 }
 
 fn to_json<T: serde::Serialize>(value: T) -> Result<Json<Value>, ApiError> {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(|e| ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: e.to_string(),
-        })
+    serde_json::to_value(value).map(Json).map_err(|e| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: e.to_string(),
+    })
 }
 
 /// Applies the local memory consent choice to the running memory manager so
 /// withdrawal takes effect without a restart.
 async fn sync_memory_consent(state: &AppState) -> Result<(), ApiError> {
-    let allowed = state.memory_auto_memory_baseline
-        && state.privacy.can(LOCAL_MEMORY).map_err(map_error)?;
+    let allowed =
+        state.memory_auto_memory_baseline && state.privacy.can(LOCAL_MEMORY).map_err(map_error)?;
     let mut settings = state.memory.settings().await;
     if settings.auto_memory == allowed {
         return Ok(());
@@ -111,7 +109,10 @@ pub async fn setup(
     Json(req): Json<SetupRequest>,
 ) -> Result<Json<Value>, ApiError> {
     require_auth(&state, &headers, None, req.token.as_deref())?;
-    let status = state.privacy.complete_setup(&req.choices).map_err(map_error)?;
+    let status = state
+        .privacy
+        .complete_setup(&req.choices)
+        .map_err(map_error)?;
     sync_memory_consent(&state).await?;
     emit(
         &state,

@@ -55,7 +55,9 @@ impl ToolRegistry {
         handler: Box<dyn ToolHandler>,
     ) -> Result<(), TaskError> {
         if definition.name.trim().is_empty() {
-            return Err(TaskError::Invalid("tool name must not be empty".to_string()));
+            return Err(TaskError::Invalid(
+                "tool name must not be empty".to_string(),
+            ));
         }
         let mut tools = self.tools.write().expect("tool registry lock poisoned");
         if tools.contains_key(&definition.name) {

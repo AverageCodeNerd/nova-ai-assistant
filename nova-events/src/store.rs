@@ -179,15 +179,7 @@ impl EventStore {
             )
             .optional()?;
         match row {
-            Some((
-                pending,
-                pending_since,
-                last,
-                suppressed,
-                last_trigger,
-                window_start,
-                count,
-            )) => {
+            Some((pending, pending_since, last, suppressed, last_trigger, window_start, count)) => {
                 Ok(EventRuleState {
                     rule_id: rule_id.to_string(),
                     pending_signature: pending,

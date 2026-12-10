@@ -47,12 +47,12 @@ impl PrivacyManager {
         self.store.enabled(category)
     }
 
-    pub fn complete_setup(
-        &self,
-        choices: &ConsentChoices,
-    ) -> Result<PrivacyStatus, PrivacyError> {
+    pub fn complete_setup(&self, choices: &ConsentChoices) -> Result<PrivacyStatus, PrivacyError> {
         let mut values = HashMap::new();
-        values.insert("local_memory".to_string(), choices.local_memory.unwrap_or(true));
+        values.insert(
+            "local_memory".to_string(),
+            choices.local_memory.unwrap_or(true),
+        );
         values.insert(
             "improvement_analysis".to_string(),
             choices.improvement_analysis.unwrap_or(false),

@@ -1,5 +1,6 @@
 use crate::errors::MemoryError;
 use crate::types::{Memory, MemoryType};
+use nova_platform::fs::{ensure_private_dir, read_private_file, write_private_file};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
@@ -27,9 +28,9 @@ pub struct ParsedMarkdown {
 
 pub fn initialize(root: &str) -> Result<(), MemoryError> {
     let base = Path::new(root);
-    fs::create_dir_all(base).map_err(|e| MemoryError::Io(e.to_string()))?;
+    ensure_private_dir(base).map_err(|e| MemoryError::Io(e.to_string()))?;
     for sub in SUBDIRS {
-        fs::create_dir_all(base.join(sub)).map_err(|e| MemoryError::Io(e.to_string()))?;
+        ensure_private_dir(&base.join(sub)).map_err(|e| MemoryError::Io(e.to_string()))?;
     }
     Ok(())
 }
@@ -63,7 +64,17 @@ pub fn safe_join(root: &str, relative: &str) -> Result<PathBuf, MemoryError> {
 fn relative_path(memory: &Memory) -> String {
     if let Some(existing) = &memory.markdown_path {
         if !existing.trim().is_empty() {
-            return existing.replace('\\', "/");
+            // Windows stores portable forward-slash relative paths. On Unix a
+            // backslash is a legal filename byte, so rewriting it would point
+            // at a different path instead of preserving the stored name.
+            #[cfg(windows)]
+            {
+                return existing.replace('\\', "/");
+            }
+            #[cfg(not(windows))]
+            {
+                return existing.clone();
+            }
         }
     }
     if !is_safe_id(&memory.id) {
@@ -89,14 +100,18 @@ fn is_safe_id(id: &str) -> bool {
 
 /// Write the human-readable mirror. If the file exists and its content hash
 /// differs from `expected_hash`, the call fails instead of clobbering a manual edit.
-pub fn write_memory(root: &str, memory: &Memory, expected_hash: Option<&str>) -> Result<String, MemoryError> {
+pub fn write_memory(
+    root: &str,
+    memory: &Memory,
+    expected_hash: Option<&str>,
+) -> Result<String, MemoryError> {
     let relative = relative_path(memory);
     let path = safe_join(root, &relative)?;
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| MemoryError::Io(e.to_string()))?;
+        ensure_private_dir(parent).map_err(|e| MemoryError::Io(e.to_string()))?;
     }
     if path.exists() {
-        let current = read_memory(&path.to_string_lossy())?;
+        let current = read_memory_path(&path)?;
         if expected_hash.map(|h| h != current.hash).unwrap_or(true) {
             return Err(MemoryError::Conflict(format!(
                 "markdown file {relative} was modified outside NOVA"
@@ -105,7 +120,8 @@ pub fn write_memory(root: &str, memory: &Memory, expected_hash: Option<&str>) ->
     }
 
     let body = memory.content.trim_end().to_string();
-    let tags = serde_json::to_string(&memory.tags).map_err(|e| MemoryError::Invalid(e.to_string()))?;
+    let tags =
+        serde_json::to_string(&memory.tags).map_err(|e| MemoryError::Invalid(e.to_string()))?;
     let document = format!(
         "---\nid: {}\ntype: {}\ncategory: {}\ntags: {}\nsource: {}\nconfidence: {}\nsensitivity: {}\npersistence: {}\nproject: {}\ncontent_hash: {}\ncreated_at: {}\nupdated_at: {}\n---\n\n{}\n",
         memory.id,
@@ -122,12 +138,19 @@ pub fn write_memory(root: &str, memory: &Memory, expected_hash: Option<&str>) ->
         memory.updated_at,
         body,
     );
-    fs::write(&path, document).map_err(|e| MemoryError::Io(e.to_string()))?;
+    write_private_file(&path, document.as_bytes()).map_err(|e| MemoryError::Io(e.to_string()))?;
     Ok(relative)
 }
 
 pub fn read_memory(path: &str) -> Result<ParsedMarkdown, MemoryError> {
-    let text = fs::read_to_string(path).map_err(|e| MemoryError::Io(e.to_string()))?;
+    read_memory_path(Path::new(path))
+}
+
+/// Path-based reader preserves valid non-UTF-8 Unix markdown paths instead of
+/// round-tripping an already canonical `PathBuf` through a lossy string.
+pub fn read_memory_path(path: &Path) -> Result<ParsedMarkdown, MemoryError> {
+    let bytes = read_private_file(path).map_err(|e| MemoryError::Io(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| MemoryError::Invalid(e.to_string()))?;
     let mut lines = text.lines();
     let first = lines.next().unwrap_or("").trim();
     if first != "---" {
@@ -165,22 +188,38 @@ pub fn delete_memory_file(root: &str, relative: &str) -> Result<(), MemoryError>
     Ok(())
 }
 
-pub fn write_embedding_file(root: &str, memory_id: &str, vector: &[f32], model: &str) -> Result<(), MemoryError> {
+pub fn write_embedding_file(
+    root: &str,
+    memory_id: &str,
+    vector: &[f32],
+    model: &str,
+) -> Result<(), MemoryError> {
     if !is_safe_id(memory_id) {
-        return Err(MemoryError::Invalid("invalid memory id for embedding".into()));
+        return Err(MemoryError::Invalid(
+            "invalid memory id for embedding".into(),
+        ));
     }
-    let path = Path::new(root).join("embeddings").join(format!("{memory_id}.json"));
-    fs::create_dir_all(path.parent().unwrap()).map_err(|e| MemoryError::Io(e.to_string()))?;
+    let path = Path::new(root)
+        .join("embeddings")
+        .join(format!("{memory_id}.json"));
+    ensure_private_dir(path.parent().unwrap()).map_err(|e| MemoryError::Io(e.to_string()))?;
     let payload = serde_json::json!({ "id": memory_id, "model": model, "vector": vector });
-    fs::write(path, serde_json::to_string(&payload).map_err(|e| MemoryError::Invalid(e.to_string()))?)
-        .map_err(|e| MemoryError::Io(e.to_string()))
+    write_private_file(
+        &path,
+        serde_json::to_string(&payload)
+            .map_err(|e| MemoryError::Invalid(e.to_string()))?
+            .as_bytes(),
+    )
+    .map_err(|e| MemoryError::Io(e.to_string()))
 }
 
 pub fn delete_embedding_file(root: &str, memory_id: &str) -> Result<(), MemoryError> {
     if !is_safe_id(memory_id) {
         return Ok(());
     }
-    let path = Path::new(root).join("embeddings").join(format!("{memory_id}.json"));
+    let path = Path::new(root)
+        .join("embeddings")
+        .join(format!("{memory_id}.json"));
     if path.exists() {
         fs::remove_file(path).map_err(|e| MemoryError::Io(e.to_string()))?;
     }
@@ -217,7 +256,8 @@ fn escape_value(value: &str) -> String {
 fn unescape_value(value: &str) -> String {
     let trimmed = value.trim();
     if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
-        serde_json::from_str::<String>(trimmed).unwrap_or_else(|_| trimmed[1..trimmed.len() - 1].to_string())
+        serde_json::from_str::<String>(trimmed)
+            .unwrap_or_else(|_| trimmed[1..trimmed.len() - 1].to_string())
     } else {
         trimmed.to_string()
     }
@@ -225,7 +265,31 @@ fn unescape_value(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{content_hash, safe_join};
+    use super::{content_hash, relative_path, safe_join};
+    use crate::types::{Memory, MemorySource, MemoryType, Persistence, Sensitivity};
+
+    fn sample_memory(markdown_path: Option<String>) -> Memory {
+        Memory {
+            id: "m1".to_string(),
+            content: "content".to_string(),
+            memory_type: MemoryType::Semantic,
+            category: "test".to_string(),
+            tags: Vec::new(),
+            source: MemorySource::User,
+            confidence: 1.0,
+            sensitivity: Sensitivity::Ordinary,
+            persistence: Persistence::Persistent,
+            project_id: None,
+            markdown_path,
+            embedding_status: "pending".to_string(),
+            content_hash: "hash".to_string(),
+            markdown_hash: "hash".to_string(),
+            created_at: 1,
+            updated_at: 2,
+            last_accessed_at: 2,
+            expires_at: None,
+        }
+    }
 
     #[test]
     fn rejects_unsafe_paths() {
@@ -237,5 +301,19 @@ mod tests {
     fn hash_is_stable() {
         assert_eq!(content_hash("hello"), content_hash("hello"));
         assert_ne!(content_hash("hello"), content_hash("world"));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn unix_stored_markdown_path_preserves_backslash() {
+        let memory = sample_memory(Some("knowledge/weird\\name.md".to_string()));
+        assert_eq!(relative_path(&memory), "knowledge/weird\\name.md");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_stored_markdown_path_keeps_forward_slash_shape() {
+        let memory = sample_memory(Some("knowledge\\weird\\name.md".to_string()));
+        assert_eq!(relative_path(&memory), "knowledge/weird/name.md");
     }
 }

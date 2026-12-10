@@ -3,9 +3,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
-use nova_events::{
-    CreateRuleRequest, EventError, EventTrigger, UpdateRuleRequest,
-};
+use nova_events::{CreateRuleRequest, EventError, EventTrigger, UpdateRuleRequest};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -73,12 +71,10 @@ fn map_error(error: EventError) -> ApiError {
 }
 
 fn to_json<T: serde::Serialize>(value: T) -> Result<Json<Value>, ApiError> {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(|e| ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: e.to_string(),
-        })
+    serde_json::to_value(value).map(Json).map_err(|e| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: e.to_string(),
+    })
 }
 
 pub async fn status(
@@ -125,7 +121,12 @@ pub async fn update_rule(
     Json(req): Json<UpdateRequest>,
 ) -> Result<Json<Value>, ApiError> {
     require_auth(&state, &headers, None, req.token.as_deref())?;
-    to_json(state.monitors.update_rule(&id, req.rule).map_err(map_error)?)
+    to_json(
+        state
+            .monitors
+            .update_rule(&id, req.rule)
+            .map_err(map_error)?,
+    )
 }
 
 pub async fn delete_rule(

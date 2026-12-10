@@ -35,9 +35,7 @@ pub fn validate_value(schema: &Value, value: &Value, path: &str) -> Result<(), T
                     .join(" | "),
                 _ => "valid type".to_string(),
             };
-            return Err(TaskError::Invalid(format!(
-                "{path} expected {described}"
-            )));
+            return Err(TaskError::Invalid(format!("{path} expected {described}")));
         }
     }
 
@@ -115,10 +113,7 @@ pub fn string_schema(min_length: u64) -> Value {
     serde_json::json!({ "type": "string", "minLength": min_length })
 }
 
-pub fn object_schema(
-    properties: serde_json::Map<String, Value>,
-    required: Vec<&str>,
-) -> Value {
+pub fn object_schema(properties: serde_json::Map<String, Value>, required: Vec<&str>) -> Value {
     serde_json::json!({
         "type": "object",
         "properties": properties,

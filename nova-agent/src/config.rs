@@ -3,6 +3,7 @@ use nova_events::EventStartupConfig;
 use nova_improvement::{validate_target_value, ALLOWED_TARGETS};
 use nova_intelligence::IntelligenceStartupConfig;
 use nova_notifications::NotificationStartupConfig;
+use nova_platform::fs::{read_private_file, write_private_file};
 use nova_platform::paths::{PathKind, PlatformPaths, AGENT_CONFIG_FILE, APP_DIR};
 use nova_privacy::PrivacyStartupConfig;
 use nova_scheduler::SchedulerStartupConfig;
@@ -162,8 +163,10 @@ impl AgentConfig {
         if !path.exists() {
             return Err(format!("config file {} does not exist", path.display()));
         }
-        let contents = std::fs::read_to_string(path)
-            .map_err(|e| format!("cannot read config {}: {}", path.display(), e))?;
+        let contents = read_private_file(path)
+            .map_err(|e| format!("cannot read config safely {}: {}", path.display(), e))?;
+        let contents = String::from_utf8(contents)
+            .map_err(|e| format!("config {} is not valid UTF-8: {e}", path.display()))?;
         toml::from_str::<AgentConfig>(&contents)
             .map_err(|e| format!("invalid config {}: {}", path.display(), e))?;
         Ok(())
@@ -173,29 +176,37 @@ impl AgentConfig {
     pub fn save(&self) -> Result<(), String> {
         let path = Self::config_path()?;
         let text = toml::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|e| e.to_string())
+        write_private_file(&path, text.as_bytes()).map_err(|e| e.to_string())
     }
 
-    /// Load config from `NOVA_AGENT_CONFIG` or the platform default. Falls back to defaults.
-    pub fn load() -> Self {
-        let path = match Self::config_path() {
-            Ok(path) => path,
-            Err(error) => {
-                tracing::warn!("cannot resolve agent config path: {error}");
-                return Self::default();
-            }
-        };
+    /// Load config from `NOVA_AGENT_CONFIG` or the platform default.
+    ///
+    /// This is the fail-closed entry point for security-sensitive runtime
+    /// adapters. A missing file uses defaults; an insecure or malformed file is
+    /// an explicit error rather than a silent fallback.
+    pub fn load_strict() -> Result<Self, String> {
+        let path = Self::config_path()?;
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let contents = read_private_file(&path)
+            .map_err(|e| format!("cannot read agent config safely {}: {e}", path.display()))?;
+        let contents = String::from_utf8(contents)
+            .map_err(|e| format!("agent config {} is not valid UTF-8: {e}", path.display()))?;
+        toml::from_str(&contents)
+            .map_err(|e| format!("invalid agent config {}: {e}", path.display()))
+    }
 
-        if path.exists() {
-            match std::fs::read_to_string(&path) {
-                Ok(contents) => match toml::from_str(&contents) {
-                    Ok(cfg) => return cfg,
-                    Err(e) => tracing::warn!("invalid config {}: {}", path.display(), e),
-                },
-                Err(e) => tracing::warn!("cannot read config {}: {}", path.display(), e),
+    /// Backward-compatible loader for non-security-sensitive call sites.
+    /// Startup paths use [`Self::load_strict`] instead of silently defaulting.
+    pub fn load() -> Self {
+        match Self::load_strict() {
+            Ok(config) => config,
+            Err(error) => {
+                tracing::warn!("refusing to load agent config: {error}; using defaults");
+                Self::default()
             }
         }
-        Self::default()
     }
 
     fn default_data_dir(name: &str) -> Result<PathBuf, String> {
@@ -311,8 +322,10 @@ impl AgentConfig {
         if !path.exists() {
             return Ok(());
         }
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| format!("cannot read improvement overrides: {e}"))?;
+        let bytes = read_private_file(&path)
+            .map_err(|e| format!("cannot read improvement overrides safely: {e}"))?;
+        let text = String::from_utf8(bytes)
+            .map_err(|e| format!("improvement overrides are not valid UTF-8: {e}"))?;
         let doc: toml::Value =
             toml::from_str(&text).map_err(|e| format!("invalid improvement overrides: {e}"))?;
         for target in ALLOWED_TARGETS {
@@ -332,9 +345,7 @@ impl AgentConfig {
                 "tasks.command_timeout_ms" => self.tasks.command_timeout_ms = value as u64,
                 "tasks.max_plan_revisions" => self.tasks.max_plan_revisions = value as u32,
                 "scheduler.tick_seconds" => self.scheduler.tick_seconds = value as u64,
-                "events.scan_interval_seconds" => {
-                    self.events.scan_interval_seconds = value as u64
-                }
+                "events.scan_interval_seconds" => self.events.scan_interval_seconds = value as u64,
                 "notifications.retention" => self.notifications.retention = value as usize,
                 _ => {}
             }

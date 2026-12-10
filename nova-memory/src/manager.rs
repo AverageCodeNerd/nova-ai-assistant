@@ -5,6 +5,10 @@ use crate::markdown::{self, content_hash};
 use crate::security;
 use crate::store::MemoryStore;
 use crate::types::*;
+use nova_platform::fs::{
+    ensure_private_dir, ensure_private_file, require_private_file, secure_sqlite_sidecars,
+    write_private_file,
+};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -45,11 +49,12 @@ impl MemoryManager {
             }
         };
 
-        let mut settings = MemorySettings::load(&normalized, Some(requested.embedding_model.clone()))
-            .unwrap_or_else(|_| MemorySettings {
-                directory: normalized.clone(),
-                ..requested.clone()
-            });
+        let mut settings =
+            MemorySettings::load(&normalized, Some(requested.embedding_model.clone()))
+                .unwrap_or_else(|_| MemorySettings {
+                    directory: normalized.clone(),
+                    ..requested.clone()
+                });
         settings.directory = normalized;
         settings.auto_memory = requested.auto_memory;
         settings.short_term_hours = requested.short_term_hours.max(1);
@@ -83,7 +88,14 @@ impl MemoryManager {
             .unwrap_or(0)
     }
 
-    async fn snapshot(&self) -> (MemorySettings, Option<Arc<MemoryStore>>, EmbeddingClient, Option<String>) {
+    async fn snapshot(
+        &self,
+    ) -> (
+        MemorySettings,
+        Option<Arc<MemoryStore>>,
+        EmbeddingClient,
+        Option<String>,
+    ) {
         let inner = self.inner.read().await;
         (
             inner.settings.clone(),
@@ -97,12 +109,11 @@ impl MemoryManager {
         let inner = self.inner.read().await;
         match inner.store.clone() {
             Some(store) => Ok(store),
-            None => Err(MemoryError::Directory(
-                inner
-                    .error
-                    .clone()
-                    .unwrap_or_else(|| "memory directory is unavailable".to_string()),
-            )),
+            None => {
+                Err(MemoryError::Directory(inner.error.clone().unwrap_or_else(
+                    || "memory directory is unavailable".to_string(),
+                )))
+            }
         }
     }
 
@@ -154,7 +165,9 @@ impl MemoryManager {
             Err(_) => return,
         };
         for mut memory in memories {
-            let Some(relative) = memory.markdown_path.clone() else { continue };
+            let Some(relative) = memory.markdown_path.clone() else {
+                continue;
+            };
             let path = match markdown::safe_join(root, &relative) {
                 Ok(p) => p,
                 Err(_) => {
@@ -170,10 +183,14 @@ impl MemoryManager {
                 let _ = store.record_conflict(&memory.id, "markdown file is missing", now);
                 continue;
             }
-            let parsed = match markdown::read_memory(&path.to_string_lossy()) {
+            let parsed = match markdown::read_memory_path(&path) {
                 Ok(p) => p,
                 Err(e) => {
-                    let _ = store.record_conflict(&memory.id, &format!("cannot read markdown: {e}"), now);
+                    let _ = store.record_conflict(
+                        &memory.id,
+                        &format!("cannot read markdown: {e}"),
+                        now,
+                    );
                     continue;
                 }
             };
@@ -244,7 +261,9 @@ impl MemoryManager {
     }
 
     fn purge_expired(&self, store: &MemoryStore, root: &str) {
-        let Ok(expired) = store.delete_expired(Self::now()) else { return };
+        let Ok(expired) = store.delete_expired(Self::now()) else {
+            return;
+        };
         for (id, relative) in expired {
             if let Some(relative) = relative {
                 let _ = markdown::delete_memory_file(root, &relative);
@@ -256,10 +275,14 @@ impl MemoryManager {
     fn validate_memory(memory: &Memory) -> Result<(), MemoryError> {
         let content = memory.content.trim();
         if content.is_empty() {
-            return Err(MemoryError::Invalid("memory content cannot be empty".into()));
+            return Err(MemoryError::Invalid(
+                "memory content cannot be empty".into(),
+            ));
         }
         if content.len() > 20_000 {
-            return Err(MemoryError::Invalid("memory content exceeds 20,000 characters".into()));
+            return Err(MemoryError::Invalid(
+                "memory content exceeds 20,000 characters".into(),
+            ));
         }
         if security::contains_secret(content) {
             return Err(MemoryError::Invalid(
@@ -267,7 +290,9 @@ impl MemoryManager {
             ));
         }
         if memory.sensitivity == Sensitivity::Sensitive {
-            return Err(MemoryError::Invalid("sensitive memories are never stored".into()));
+            return Err(MemoryError::Invalid(
+                "sensitive memories are never stored".into(),
+            ));
         }
         if memory.category.trim().is_empty() || memory.category.len() > 64 {
             return Err(MemoryError::Invalid("invalid memory category".into()));
@@ -276,7 +301,9 @@ impl MemoryManager {
             return Err(MemoryError::Invalid("too many memory tags".into()));
         }
         if !(0.0..=1.0).contains(&memory.confidence) {
-            return Err(MemoryError::Invalid("confidence must be between 0 and 1".into()));
+            return Err(MemoryError::Invalid(
+                "confidence must be between 0 and 1".into(),
+            ));
         }
         Ok(())
     }
@@ -293,7 +320,8 @@ impl MemoryManager {
 
     pub async fn create_memory(&self, mut memory: Memory) -> Result<Memory, MemoryError> {
         let (settings, store, embeddings, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         Self::validate_memory(&memory)?;
         self.sync_markdown(&store, &settings.directory);
 
@@ -315,7 +343,9 @@ impl MemoryManager {
         memory.embedding_status = "pending".to_string();
 
         if store.has_duplicate(&memory.content_hash, memory.project_id.as_deref())? {
-            return Err(MemoryError::Conflict("duplicate memory already stored".into()));
+            return Err(MemoryError::Conflict(
+                "duplicate memory already stored".into(),
+            ));
         }
         memory.markdown_path = None;
         let relative = markdown::write_memory(&settings.directory, &memory, None)?;
@@ -356,7 +386,8 @@ impl MemoryManager {
 
     pub async fn get_memory(&self, id: &str) -> Result<Memory, MemoryError> {
         let (settings, store, _, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         self.sync_markdown(&store, &settings.directory);
         let mut memory = store.get_memory(id)?;
         memory.last_accessed_at = Self::now();
@@ -370,7 +401,8 @@ impl MemoryManager {
         memory_type: Option<MemoryType>,
     ) -> Result<Vec<Memory>, MemoryError> {
         let (settings, store, _, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         self.sync_markdown(&store, &settings.directory);
         self.purge_expired(&store, &settings.directory);
         store.list_memories(project_id.as_deref(), memory_type)
@@ -378,7 +410,8 @@ impl MemoryManager {
 
     pub async fn update_memory(&self, mut memory: Memory) -> Result<Memory, MemoryError> {
         let (settings, store, embeddings, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         Self::validate_memory(&memory)?;
         self.sync_markdown(&store, &settings.directory);
         let existing = store.get_memory(&memory.id)?;
@@ -429,7 +462,8 @@ impl MemoryManager {
 
     pub async fn delete_memory(&self, id: &str) -> Result<(), MemoryError> {
         let (settings, store, _, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         self.sync_markdown(&store, &settings.directory);
         let memory = store.get_memory(id)?;
         if let Some(relative) = &memory.markdown_path {
@@ -439,25 +473,30 @@ impl MemoryManager {
         store.delete_memory(id)
     }
 
-    pub async fn search(&self, query: MemorySearchQuery) -> Result<Vec<MemorySearchResult>, MemoryError> {
+    pub async fn search(
+        &self,
+        query: MemorySearchQuery,
+    ) -> Result<Vec<MemorySearchResult>, MemoryError> {
         let (settings, store, embeddings, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         self.sync_markdown(&store, &settings.directory);
         self.purge_expired(&store, &settings.directory);
         let mut memories = store.list_memories(query.project_id.as_deref(), query.memory_type)?;
         let limit = query.limit.unwrap_or(20).clamp(1, 100);
         let lower = query.query.trim().to_lowercase();
-        let tokens: Vec<&str> = lower
-            .split_whitespace()
-            .filter(|t| t.len() >= 3)
-            .collect();
+        let tokens: Vec<&str> = lower.split_whitespace().filter(|t| t.len() >= 3).collect();
 
         let mut query_vector = None;
         if query.semantic && !lower.is_empty() && embeddings.available().await {
             query_vector = embeddings.embed(&query.query).await.ok();
         }
         let embedding_map: HashMap<String, Vec<f32>> = if query_vector.is_some() {
-            store.all_embeddings().unwrap_or_default().into_iter().collect()
+            store
+                .all_embeddings()
+                .unwrap_or_default()
+                .into_iter()
+                .collect()
         } else {
             HashMap::new()
         };
@@ -480,7 +519,11 @@ impl MemoryManager {
                 .iter()
                 .filter(|token| haystack.contains(**token))
                 .count();
-            let exact_bonus = if !lower.is_empty() && haystack.contains(&lower) { 0.25 } else { 0.0 };
+            let exact_bonus = if !lower.is_empty() && haystack.contains(&lower) {
+                0.25
+            } else {
+                0.0
+            };
             let keyword = if tokens.is_empty() {
                 0.0
             } else {
@@ -534,14 +577,22 @@ impl MemoryManager {
                 matched_by: matched_by.to_string(),
             });
         }
-        results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        results.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         results.truncate(limit);
         Ok(results)
     }
 
-    pub async fn create_pending(&self, pending: PendingMemory) -> Result<PendingMemory, MemoryError> {
+    pub async fn create_pending(
+        &self,
+        pending: PendingMemory,
+    ) -> Result<PendingMemory, MemoryError> {
         let (settings, store, _, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         Self::validate_pending(&pending)?;
         self.sync_markdown(&store, &settings.directory);
         let mut pending = pending;
@@ -554,7 +605,9 @@ impl MemoryManager {
             pending.created_at = Self::now();
         }
         if store.has_duplicate(&pending.content_hash, pending.project_id.as_deref())? {
-            return Err(MemoryError::Conflict("duplicate memory already stored".into()));
+            return Err(MemoryError::Conflict(
+                "duplicate memory already stored".into(),
+            ));
         }
         store.insert_pending(&pending)?;
         Ok(pending)
@@ -563,7 +616,9 @@ impl MemoryManager {
     fn validate_pending(pending: &PendingMemory) -> Result<(), MemoryError> {
         let content = pending.content.trim();
         if content.is_empty() {
-            return Err(MemoryError::Invalid("pending memory content cannot be empty".into()));
+            return Err(MemoryError::Invalid(
+                "pending memory content cannot be empty".into(),
+            ));
         }
         if security::contains_secret(content) || pending.sensitivity == Sensitivity::Sensitive {
             return Err(MemoryError::Invalid(
@@ -578,7 +633,11 @@ impl MemoryManager {
         store.list_pending()
     }
 
-    pub async fn approve_pending(&self, id: &str, edited: Option<Memory>) -> Result<Memory, MemoryError> {
+    pub async fn approve_pending(
+        &self,
+        id: &str,
+        edited: Option<Memory>,
+    ) -> Result<Memory, MemoryError> {
         let pending = self.require_store().await?.get_pending(id)?;
         let mut memory = edited.unwrap_or_else(|| Memory {
             id: String::new(),
@@ -614,7 +673,8 @@ impl MemoryManager {
 
     pub async fn reindex(&self) -> Result<usize, MemoryError> {
         let (settings, store, embeddings, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         if !embeddings.available().await {
             return Err(MemoryError::Embedding(format!(
                 "embedding model '{}' is not installed in Ollama",
@@ -716,24 +776,35 @@ impl MemoryManager {
 
     pub async fn backup(&self) -> Result<String, MemoryError> {
         let (settings, store, _, _) = self.snapshot().await;
-        let store = store.ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
+        let store = store
+            .ok_or_else(|| MemoryError::Directory("memory directory is unavailable".into()))?;
         store.checkpoint()?;
         let backup_dir = Path::new(&settings.directory).join("backups");
-        std::fs::create_dir_all(&backup_dir).map_err(|e| MemoryError::Io(e.to_string()))?;
-        let name = format!("memories-{}-{}.db", Self::now(), uuid::Uuid::new_v4().simple());
+        ensure_private_dir(&backup_dir).map_err(|e| MemoryError::Io(e.to_string()))?;
+        let name = format!(
+            "memories-{}-{}.db",
+            Self::now(),
+            uuid::Uuid::new_v4().simple()
+        );
         let destination = backup_dir.join(&name);
+        ensure_private_file(&destination).map_err(|e| MemoryError::Io(e.to_string()))?;
         std::fs::copy(
-            Path::new(&settings.directory).join("database").join("memories.db"),
+            Path::new(&settings.directory)
+                .join("database")
+                .join("memories.db"),
             &destination,
         )
         .map_err(|e| MemoryError::Io(e.to_string()))?;
+        require_private_file(&destination).map_err(|e| MemoryError::Io(e.to_string()))?;
         let manifest = serde_json::json!({
             "created_at": Self::now(),
             "memory_count": store.count().unwrap_or(0),
         });
-        std::fs::write(
-            backup_dir.join(format!("{name}.json")),
-            serde_json::to_string(&manifest).map_err(|e| MemoryError::Invalid(e.to_string()))?,
+        write_private_file(
+            &backup_dir.join(format!("{name}.json")),
+            serde_json::to_string(&manifest)
+                .map_err(|e| MemoryError::Invalid(e.to_string()))?
+                .as_bytes(),
         )
         .map_err(|e| MemoryError::Io(e.to_string()))?;
         self.prune_backups(&backup_dir, settings.backup_retention)?;
@@ -783,7 +854,9 @@ impl MemoryManager {
             if path.extension().and_then(|x| x.to_str()) != Some("db") {
                 continue;
             }
-            let meta = entry.metadata().map_err(|e| MemoryError::Io(e.to_string()))?;
+            let meta = entry
+                .metadata()
+                .map_err(|e| MemoryError::Io(e.to_string()))?;
             let created_at = meta
                 .modified()
                 .ok()
@@ -801,7 +874,11 @@ impl MemoryManager {
         Ok(result)
     }
 
-    fn validate_backup_path(&self, settings: &MemorySettings, value: &str) -> Result<PathBuf, MemoryError> {
+    fn validate_backup_path(
+        &self,
+        settings: &MemorySettings,
+        value: &str,
+    ) -> Result<PathBuf, MemoryError> {
         let backup_dir = Path::new(&settings.directory).join("backups");
         let candidate = if Path::new(value).is_absolute() {
             PathBuf::from(value)
@@ -810,15 +887,19 @@ impl MemoryManager {
         };
         for component in candidate.components() {
             if matches!(component, Component::ParentDir) {
-                return Err(MemoryError::Invalid("backup path traversal rejected".into()));
+                return Err(MemoryError::Invalid(
+                    "backup path traversal rejected".into(),
+                ));
             }
         }
-        let canonical_dir = std::fs::canonicalize(&backup_dir)
-            .map_err(|e| MemoryError::Io(e.to_string()))?;
+        let canonical_dir =
+            std::fs::canonicalize(&backup_dir).map_err(|e| MemoryError::Io(e.to_string()))?;
         let canonical = std::fs::canonicalize(&candidate)
             .map_err(|_| MemoryError::NotFound("backup not found".into()))?;
         if !canonical.starts_with(canonical_dir) {
-            return Err(MemoryError::Invalid("backup path escapes backup directory".into()));
+            return Err(MemoryError::Invalid(
+                "backup path escapes backup directory".into(),
+            ));
         }
         Ok(canonical)
     }
@@ -826,10 +907,15 @@ impl MemoryManager {
     pub async fn restore_backup(&self, value: &str) -> Result<(), MemoryError> {
         let settings = self.settings().await;
         let backup = self.validate_backup_path(&settings, value)?;
-        let db_path = Path::new(&settings.directory).join("database").join("memories.db");
+        let db_path = Path::new(&settings.directory)
+            .join("database")
+            .join("memories.db");
         let temp = Path::new(&settings.directory)
             .join("database")
-            .join(format!("memories-restore-{}.db", uuid::Uuid::new_v4().simple()));
+            .join(format!(
+                "memories-restore-{}.db",
+                uuid::Uuid::new_v4().simple()
+            ));
 
         let mut inner = self.inner.write().await;
         let old_store = inner.store.take();
@@ -837,6 +923,8 @@ impl MemoryManager {
         // an open WAL connection keeps the database locked and rename fails.
         drop(old_store);
         let result = (|| -> Result<(), MemoryError> {
+            require_private_file(&backup).map_err(|e| MemoryError::Io(e.to_string()))?;
+            ensure_private_file(&temp).map_err(|e| MemoryError::Io(e.to_string()))?;
             std::fs::copy(&backup, &temp).map_err(|e| MemoryError::Io(e.to_string()))?;
             for suffix in ["", "-wal", "-shm"] {
                 let path = PathBuf::from(format!("{}{}", db_path.to_string_lossy(), suffix));
@@ -845,6 +933,7 @@ impl MemoryManager {
                 }
             }
             std::fs::rename(&temp, &db_path).map_err(|e| MemoryError::Io(e.to_string()))?;
+            secure_sqlite_sidecars(&db_path).map_err(|e| MemoryError::Io(e.to_string()))?;
             Ok(())
         })();
         if let Err(e) = result {
@@ -878,7 +967,10 @@ impl MemoryManager {
         Ok(())
     }
 
-    pub async fn update_settings(&self, requested: MemorySettings) -> Result<MemorySettings, MemoryError> {
+    pub async fn update_settings(
+        &self,
+        requested: MemorySettings,
+    ) -> Result<MemorySettings, MemoryError> {
         let directory = normalize_directory(&requested.directory)?;
         let mut settings = MemorySettings {
             directory,

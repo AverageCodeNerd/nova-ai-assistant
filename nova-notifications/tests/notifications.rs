@@ -4,10 +4,8 @@ use nova_notifications::{
 use std::path::PathBuf;
 
 fn temp_dir(label: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "nova-notifications-{label}-{}",
-        std::process::id()
-    ));
+    let path =
+        std::env::temp_dir().join(format!("nova-notifications-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).expect("temp dir");
     path
@@ -27,17 +25,30 @@ fn notification_filter_excludes_routine_events() {
 #[test]
 fn classification_maps_title_and_severity() {
     assert_eq!(title_for("automation.paused"), "Automation paused");
-    assert_eq!(title_for("events.rule_triggered"), "Monitor triggered a task");
-    assert_eq!(severity_for("scheduler.run_failed"), NotificationSeverity::Error);
-    assert_eq!(severity_for("automation.paused"), NotificationSeverity::Warning);
-    assert_eq!(severity_for("task_completed"), NotificationSeverity::Success);
+    assert_eq!(
+        title_for("events.rule_triggered"),
+        "Monitor triggered a task"
+    );
+    assert_eq!(
+        severity_for("scheduler.run_failed"),
+        NotificationSeverity::Error
+    );
+    assert_eq!(
+        severity_for("automation.paused"),
+        NotificationSeverity::Warning
+    );
+    assert_eq!(
+        severity_for("task_completed"),
+        NotificationSeverity::Success
+    );
     assert_eq!(severity_for("service.status"), NotificationSeverity::Info);
 }
 
 #[test]
 fn notifications_persist_read_state_and_can_be_cleared() {
     let root = temp_dir("store");
-    let manager = NotificationManager::new(&root.join("notifications.sqlite3"), 50).expect("manager");
+    let manager =
+        NotificationManager::new(&root.join("notifications.sqlite3"), 50).expect("manager");
 
     assert!(manager
         .record_event("task_created", "{\"message\":\"Routine\"}")

@@ -5,7 +5,6 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::time::Duration;
 
 use crate::api::status::authorized;
 use crate::api::tasks::ApiError;
@@ -38,12 +37,10 @@ fn require_auth(
 }
 
 fn ok(value: impl serde::Serialize) -> Result<Json<Value>, ApiError> {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(|e| ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: e.to_string(),
-        })
+    serde_json::to_value(value).map(Json).map_err(|e| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: e.to_string(),
+    })
 }
 
 fn service_error(message: String) -> ApiError {
@@ -82,6 +79,26 @@ pub async fn uninstall(
     ok(status)
 }
 
+pub async fn enable(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<TokenBody>,
+) -> Result<Json<Value>, ApiError> {
+    require_auth(&state, &headers, None, req.token.as_deref())?;
+    let status = state.service.enable().map_err(service_error)?;
+    ok(status)
+}
+
+pub async fn disable(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<TokenBody>,
+) -> Result<Json<Value>, ApiError> {
+    require_auth(&state, &headers, None, req.token.as_deref())?;
+    let status = state.service.disable().map_err(service_error)?;
+    ok(status)
+}
+
 pub async fn start(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -98,7 +115,11 @@ pub async fn stop(
     Json(req): Json<TokenBody>,
 ) -> Result<Json<Value>, ApiError> {
     require_auth(&state, &headers, None, req.token.as_deref())?;
-    let _ = state.shutdown.send(()).await;
+    state
+        .shutdown
+        .send(())
+        .await
+        .map_err(|error| service_error(format!("shutdown signal failed: {error}")))?;
     ok(json!({
         "accepted": true,
         "message": "Agent is shutting down gracefully"
@@ -111,14 +132,17 @@ pub async fn restart(
     Json(req): Json<TokenBody>,
 ) -> Result<Json<Value>, ApiError> {
     require_auth(&state, &headers, None, req.token.as_deref())?;
-    let service = state.service.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(1500)).await;
-        let _ = service.start();
-    });
-    let _ = state.shutdown.send(()).await;
+    // The handler only records the request. The owning runtime performs the
+    // bounded restart after graceful shutdown and lock handoff complete.
+    state.restart.request();
+    state
+        .shutdown
+        .send(())
+        .await
+        .map_err(|error| service_error(format!("shutdown signal failed: {error}")))?;
+
     ok(json!({
         "accepted": true,
-        "message": "Agent is restarting"
+        "message": "Restart requested; final outcome will be reported after shutdown"
     }))
 }

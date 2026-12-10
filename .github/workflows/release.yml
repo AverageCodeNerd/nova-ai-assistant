@@ -1,0 +1,72 @@
+# Build NOVA desktop installers for Linux and Windows when a version tag is
+# pushed (for example v0.1.0-beta.1). The release is created as a DRAFT
+# pre-release: review the files, then publish it by hand on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
+      - run: npm ci
+      - name: All Rust and frontend checks
+        run: npm run test:all
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu 22.04 keeps the Linux builds compatible with older glibc.
+        platform: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+      - name: Linux build libraries
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "NOVA ${{ github.ref_name }} (public beta)"
+          releaseBody: |
+            Experimental public beta of NOVA, a local-first AI assistant.
+
+            **Before you install**
+            - You need [Ollama](https://ollama.com/download) and at least one model, for example `ollama pull qwen2.5:7b`.
+            - Installers are not code-signed; Windows SmartScreen will warn. Choose "More info" → "Run anyway" only if you trust this release.
+            - Linux: `.deb` for Debian/Ubuntu, `.rpm` for Fedora, `.AppImage` for other distributions.
+
+            Known limitations are listed on the website and in `docs/linux-compatibility-report.md`. Please report problems in Issues.
+          releaseDraft: true
+          prerelease: true

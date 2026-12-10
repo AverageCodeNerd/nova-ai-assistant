@@ -6,3 +6,18 @@ authors = ["Nova"]
 edition = "2021"
 
 [dependencies]
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls-native-roots",
+    "rustls-tls-webpki-roots",
+    "system-proxy",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+rcgen = "0.13"
+rusqlite = { version = "0.32", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = "0.26"

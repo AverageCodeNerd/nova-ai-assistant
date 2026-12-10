@@ -67,10 +67,7 @@ impl PrivacyStore {
         Ok(())
     }
 
-    pub fn complete_setup(
-        &self,
-        choices: &HashMap<String, bool>,
-    ) -> Result<(), PrivacyError> {
+    pub fn complete_setup(&self, choices: &HashMap<String, bool>) -> Result<(), PrivacyError> {
         let mut conn = self.conn.lock().map_err(|_| PrivacyError::LockPoisoned)?;
         let tx = conn.transaction()?;
         let updated_at = Utc::now().to_rfc3339();

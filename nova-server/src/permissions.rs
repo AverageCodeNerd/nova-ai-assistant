@@ -112,10 +112,7 @@ pub const DENIED_PERMISSION: &str = "__denied__";
 /// Minimum client permission for an API route. Public routes return None.
 /// Unknown routes are denied so new endpoints are not exposed accidentally.
 pub fn required_permission(method: &str, path: &str) -> Option<&'static str> {
-    if path == "/health"
-        || path == "/v1/runtime/health"
-        || path == "/v1/runtime/ready"
-    {
+    if path == "/health" || path == "/v1/runtime/health" || path == "/v1/runtime/ready" {
         return None;
     }
     if path == "/v1/status" || path == "/v1/events" {
@@ -207,8 +204,14 @@ mod tests {
     fn routes_are_mapped_to_least_privilege() {
         assert_eq!(required_permission("GET", "/health"), None);
         assert_eq!(required_permission("GET", "/v1/chat"), Some("chat"));
-        assert_eq!(required_permission("GET", "/v1/memory"), Some("memory_read"));
-        assert_eq!(required_permission("POST", "/v1/memory"), Some("memory_write"));
+        assert_eq!(
+            required_permission("GET", "/v1/memory"),
+            Some("memory_read")
+        );
+        assert_eq!(
+            required_permission("POST", "/v1/memory"),
+            Some("memory_write")
+        );
         assert_eq!(
             required_permission("GET", "/v1/tasks/approvals"),
             Some("approvals")
@@ -230,7 +233,10 @@ mod tests {
             required_permission("GET", "/v1/unknown/route"),
             Some(DENIED_PERMISSION)
         );
-        assert!(!has_permission(&ClientPermissions::default(), DENIED_PERMISSION));
+        assert!(!has_permission(
+            &ClientPermissions::default(),
+            DENIED_PERMISSION
+        ));
     }
 
     #[test]

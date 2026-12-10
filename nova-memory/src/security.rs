@@ -33,13 +33,20 @@ pub fn contains_secret(text: &str) -> bool {
 
     // Detect long assignment values such as `TOKEN=abc123...` without a regex.
     for part in text.split(|c: char| c.is_whitespace() || c == ',' || c == ';') {
-        let Some((key, value)) = part.split_once('=') else { continue };
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
         let key = key.to_lowercase();
-        if !(key.contains("token") || key.contains("secret") || key.contains("key") || key.contains("pass")) {
+        if !(key.contains("token")
+            || key.contains("secret")
+            || key.contains("key")
+            || key.contains("pass"))
+        {
             continue;
         }
         let value = value.trim_matches(|c: char| c == '"' || c == '\'' || c == '`');
-        if value.len() >= 20 && !value.contains(char::is_whitespace) && has_digit_and_letter(value) {
+        if value.len() >= 20 && !value.contains(char::is_whitespace) && has_digit_and_letter(value)
+        {
             return true;
         }
     }
@@ -62,7 +69,9 @@ pub fn analyze_conversation(messages: &[(String, String)]) -> ConversationAnalys
     let mut analysis = ConversationAnalysis::default();
     for (role, content) in messages {
         for sentence in split_sentences(content) {
-            let Some(candidate) = classify(sentence, role) else { continue };
+            let Some(candidate) = classify(sentence, role) else {
+                continue;
+            };
             if candidate.blocked {
                 analysis.blocked_sensitive += 1;
             }
@@ -75,7 +84,11 @@ pub fn analyze_conversation(messages: &[(String, String)]) -> ConversationAnalys
 fn split_sentences(text: &str) -> Vec<String> {
     let mut result = Vec::new();
     for raw in text.split(|c: char| c == '\n' || c == '.' || c == '!' || c == '?') {
-        let sentence = raw.trim().trim_matches(['`', '*', '_', '-'].as_ref()).trim().to_string();
+        let sentence = raw
+            .trim()
+            .trim_matches(['`', '*', '_', '-'].as_ref())
+            .trim()
+            .to_string();
         if sentence.len() < 12 || sentence.starts_with("```") {
             continue;
         }
@@ -90,9 +103,11 @@ fn split_sentences(text: &str) -> Vec<String> {
 fn classify(sentence: String, role: &str) -> Option<MemoryCandidate> {
     let lower = sentence.to_lowercase();
     let blocked = contains_secret(&sentence);
-    let uncertain = ["maybe", "i think", "probably", "not sure", "might", "perhaps"]
-        .iter()
-        .any(|p| lower.contains(p));
+    let uncertain = [
+        "maybe", "i think", "probably", "not sure", "might", "perhaps",
+    ]
+    .iter()
+    .any(|p| lower.contains(p));
     let personal_marker = [
         "my name is",
         "i work as",
@@ -147,9 +162,15 @@ fn classify(sentence: String, role: &str) -> Option<MemoryCandidate> {
     let short_term = ["for now", "this session", "today only", "temporarily"]
         .iter()
         .any(|p| lower.contains(p));
-    let episodic = ["we shipped", "we launched", "we completed", "today i", "yesterday i"]
-        .iter()
-        .any(|p| lower.contains(p));
+    let episodic = [
+        "we shipped",
+        "we launched",
+        "we completed",
+        "today i",
+        "yesterday i",
+    ]
+    .iter()
+    .any(|p| lower.contains(p));
     let assistant_decision = [
         "we decided",
         "we'll use",
@@ -263,7 +284,10 @@ mod tests {
     fn only_classifies_explicit_signals() {
         let analysis = analyze_conversation(&[
             ("user".into(), "How is the weather today?".into()),
-            ("user".into(), "I prefer concise answers with bullet points.".into()),
+            (
+                "user".into(),
+                "I prefer concise answers with bullet points.".into(),
+            ),
         ]);
         assert_eq!(analysis.candidates.len(), 1);
         assert_eq!(analysis.candidates[0].category, "preferences");

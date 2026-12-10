@@ -5,8 +5,8 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::api::AppState;
 use crate::api::status::authorized;
+use crate::api::AppState;
 
 #[derive(Deserialize, Default)]
 pub struct TokenQuery {

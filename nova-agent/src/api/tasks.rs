@@ -5,9 +5,7 @@ use axum::{
     Json,
 };
 use nova_memory::MemorySearchQuery;
-use nova_tasks::{
-    PermissionDecision, TaskError,
-};
+use nova_tasks::{PermissionDecision, TaskError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -59,16 +57,13 @@ fn map_error(error: TaskError) -> ApiError {
         TaskError::Conflict(message) | TaskError::ApprovalRejected(message) => {
             ApiError::new(StatusCode::CONFLICT, message)
         }
-        TaskError::PermissionDenied(message) => {
-            ApiError::new(StatusCode::FORBIDDEN, message)
-        }
-        TaskError::ApprovalRequired => {
-            ApiError::new(StatusCode::CONFLICT, "approval required")
-        }
+        TaskError::PermissionDenied(message) => ApiError::new(StatusCode::FORBIDDEN, message),
+        TaskError::ApprovalRequired => ApiError::new(StatusCode::CONFLICT, "approval required"),
         TaskError::Cancelled => ApiError::new(StatusCode::CONFLICT, "task cancelled"),
-        TaskError::Timeout(ms) => {
-            ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("operation timed out after {ms} ms"))
-        }
+        TaskError::Timeout(ms) => ApiError::new(
+            StatusCode::GATEWAY_TIMEOUT,
+            format!("operation timed out after {ms} ms"),
+        ),
         TaskError::Unavailable(message) | TaskError::Model(message) => {
             ApiError::new(StatusCode::SERVICE_UNAVAILABLE, message)
         }
@@ -159,13 +154,19 @@ async fn resolve_model(state: &AppState, requested: Option<String>) -> ApiResult
         .list_models()
         .await
         .map_err(|e| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
-    models
-        .first()
-        .map(|m| m.name.clone())
-        .ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "no local model is available"))
+    models.first().map(|m| m.name.clone()).ok_or_else(|| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "no local model is available",
+        )
+    })
 }
 
-async fn memory_context(state: &AppState, objective: &str, project_id: Option<&str>) -> Vec<String> {
+async fn memory_context(
+    state: &AppState,
+    objective: &str,
+    project_id: Option<&str>,
+) -> Vec<String> {
     let results = match state
         .memory
         .search(MemorySearchQuery {
@@ -210,11 +211,7 @@ pub async fn create(
         .await
         .map_err(map_error)?;
     let task = if req.start {
-        state
-            .tasks
-            .start_task(&task.id)
-            .await
-            .map_err(map_error)?
+        state.tasks.start_task(&task.id).await.map_err(map_error)?
     } else {
         task
     };
@@ -420,9 +417,7 @@ pub async fn get_permissions(
     Query(query): Query<TaskQuery>,
 ) -> ApiResult<Json<Value>> {
     require_auth(&state, &headers, query.token.as_deref())?;
-    Ok(Json(
-        to_json(state.tasks.permission_settings())?,
-    ))
+    Ok(Json(to_json(state.tasks.permission_settings())?))
 }
 
 pub async fn update_permissions(

@@ -4,4 +4,6 @@
 //! these helpers rather than branching on the target operating system.
 
 pub mod fs;
+pub mod outbound;
 pub mod paths;
+pub mod startup;

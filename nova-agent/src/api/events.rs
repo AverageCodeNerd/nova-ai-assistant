@@ -11,8 +11,8 @@ use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::api::AppState;
 use crate::api::status::authorized;
+use crate::api::AppState;
 use crate::events::AgentEvent;
 
 /// Optional transport-supplied guard for long-lived event streams. The server

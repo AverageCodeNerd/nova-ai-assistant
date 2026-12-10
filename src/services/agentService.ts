@@ -83,6 +83,7 @@ export interface AgentEvent {
   timestamp: number;
 }
 
+import { pickMemoryDirectoryPath as nativePickMemoryDirectory } from "./desktopIntegration";
 import {
   configureAgentConnection,
   connectionBaseUrl,
@@ -516,12 +517,7 @@ export async function updateMemoryConfig(
 }
 
 export async function pickMemoryDirectory(): Promise<string | null> {
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    return await invoke<string | null>("pick_memory_directory");
-  } catch {
-    return null;
-  }
+  return nativePickMemoryDirectory();
 }
 
 export async function cancelChat(): Promise<void> {

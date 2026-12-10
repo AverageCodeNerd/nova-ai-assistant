@@ -291,9 +291,9 @@ Phase 8.3 did not change the architecture boundaries above; it hardened and vali
 
 ### Validation boundary
 
-- A temporary CA/server certificate and isolated configs/data under `%TEMP%\nova-phase8.3` were used to simulate a remote server at `192.168.1.4:18765`. Certificate validation stayed strict; invalid hostname/plaintext probes failed as required.
+- A temporary CA/server certificate and isolated configs/data under `%TEMP%\nova-phase8.3` were used to simulate a remote server at `192.0.2.4:18765`. Certificate validation stayed strict; invalid hostname/plaintext probes failed as required.
 - API, WebSocket, dashboard/CDP, server-task/approval, and provider A/B/C evidence is recorded in `docs/phase8.3-validation.md`.
-- The real two-machine EliteBook flow remains BLOCKED because that machine was unavailable. No claim is made about real cross-host networking or an EliteBook-issued certificate.
+- The real two-machine (second laptop) flow remains BLOCKED because that machine was unavailable. No claim is made about real cross-host networking or an second-laptop-issued certificate.
 
 ### Known limitations
 

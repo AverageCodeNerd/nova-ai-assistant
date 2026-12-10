@@ -1,40 +1,68 @@
-# NOVA — public test snapshot
+# NOVA
 
-This repository is a public test snapshot of the NOVA AI assistant workspace.
+**A private AI assistant that runs on your own computer.** Public beta · experimental.
 
-Status at snapshot time:
+NOVA is a desktop app for chat, long-term memory, and planned tasks with approvals, powered by local models through [Ollama](https://ollama.com). Inference stays on your machine, there is no telemetry, and the desktop app opens no network port.
 
-- Windows baseline: passing.
-- Linux compatibility work: L0 (test harness) and L1 (platform path abstraction) implemented.
-- L2–L10 are not started.
-- No Linux build or runtime validation has been performed yet.
+- Website: <https://averagecodenerd.github.io/nova-ai-assistant/>
+- Downloads: [Releases](https://github.com/AverageCodeNerd/nova-ai-assistant/releases) (Linux `.deb` / `.rpm` / AppImage, Windows installer)
 
-## Important
+![NOVA chat answering with a local model](site/img/chat.webp)
 
-- This is a test snapshot, not a released product build.
-- No certificates, tokens, credential stores, or personal secrets are included.
-- Historical validation documents contain Windows-specific paths and machine details; they are evidence records, not setup instructions for Linux.
+## Features
 
-## Entry points
+- **Local chat** with any model you have installed in Ollama; Markdown and code highlighting.
+- **Memory you control**: optional, stored locally, with an approval queue and secret detection.
+- **Tasks with approvals**: plans run only registered tools inside trusted folders; sensitive actions need your exact approval.
+- **Intelligence core**: model routing, decisions, bounded delegation, and verification.
+- **Opt-in automation**: schedules, file/Git monitors, notifications, and a one-click pause.
+- **Desktop or server**: embedded engine by default; optional headless server with TLS and per-client tokens.
+- **Startup check**: on launch, NOVA confirms the engine, data folders, Ollama, and models are ready.
 
-- `docs/linux-compatibility-report.md` — compatibility audit, implementation plan, current status, and known limitations.
-- `docs/installation.md` — existing installation guide (currently Windows-oriented).
-- `docs/security.md` — security model.
-- `package.json` — build/test scripts.
+## Getting started
 
-## Verify the snapshot on Windows
+1. Install [Ollama](https://ollama.com/download) and pull a model, for example `ollama pull qwen2.5:7b`.
+2. Download NOVA from [Releases](https://github.com/AverageCodeNerd/nova-ai-assistant/releases), or build it on Linux:
 
-```powershell
+   ```sh
+   npm ci
+   scripts/install-linux-user.sh   # builds, then adds NOVA to your app launcher
+   ```
+
+   Building needs Node.js 22.6+, Rust, and the WebKitGTK libraries listed in `docs/installation.md`.
+3. Open NOVA from your app launcher.
+
+## Beta status
+
+This is an early, experimental release. Expect rough edges and keep backups of anything important.
+
+- Installers are not code-signed yet; Windows SmartScreen will warn.
+- Linux has run natively on Arch Linux with Hyprland. KDE Plasma, GNOME, X11, portal and clipboard behaviour are **not fully tested**.
+- Windows builds come from CI and have had less hands-on testing in this beta.
+- Linux compatibility work L0–L6 is implemented (see `docs/linux-compatibility-report.md` for evidence and open items); distribution packaging beyond the CI installers and full Linux validation (L7–L10) are not finished.
+
+## Documentation
+
+- `docs/installation.md`: install, first launch, headless server, remote access, Linux per-user install.
+- `docs/security.md`: security model.
+- `docs/api.md`: developer API.
+- `docs/linux-compatibility-report.md`: Linux audit, changes, test evidence, and limitations.
+
+Historical validation documents under `docs/` are evidence records from development; paths in them are placeholders.
+
+## Development
+
+```sh
 npm ci
-npm run test:all
+npm run test:all   # every Rust crate, then frontend typecheck, tests, and production build
+npm run test:rust  # Rust only
+npm run dev        # frontend dev server (browser dashboard mode)
 ```
 
-`npm run test:all` discovers every Rust manifest, runs all Rust tests, then runs the frontend typecheck, tests, and production build.
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed; the site in `site/` is deployed by `.github/workflows/pages.yml`.
 
-## Verify on Linux
+Do not commit tokens, certificates, private keys, `.env` files, credential databases, or generated `target/` output. `.gitignore` covers the known cases.
 
-The same command is intended to work on Linux once the native Tauri/WebKit and Rust prerequisites are installed. Linux execution has **not** been validated in this snapshot. See `docs/linux-validation-template.md` before recording results.
+## License
 
-## Local secrets
-
-Do not commit tokens, certificates, private keys, `.env` files, credential databases, or generated `target/` output. `.gitignore` contains patterns for the known cases.
+[MIT](LICENSE)

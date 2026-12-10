@@ -3,7 +3,7 @@ use crate::errors::TaskError;
 use crate::permissions::{PermissionCheck, PermissionManager};
 use crate::planner::Planner;
 use crate::store::TaskStore;
-use crate::tools::{register_builtin_tools, ToolContext, ToolRegistry};
+use crate::tools::{register_builtin_tools, ToolContext, ToolHandler, ToolRegistry};
 use crate::types::{
     now_seconds, ActionRequest, ApprovalStatus, ErrorRecord, GeneratedStep, PermissionSettings,
     Plan, StepStatus, StoredApproval, Task, TaskEvent, TaskStatus, ToolExecution,
@@ -159,18 +159,19 @@ impl TaskManager {
             execution_claimed_at: None,
         };
         self.store.insert_task(&task)?;
-        self.emit_event(&task.id, "task_created", "Task created", serde_json::json!({
-            "id": task.id,
-            "objective": task.objective,
-        }));
+        self.emit_event(
+            &task.id,
+            "task_created",
+            "Task created",
+            serde_json::json!({
+                "id": task.id,
+                "objective": task.objective,
+            }),
+        );
         Ok(task)
     }
 
-    pub async fn plan_task(
-        &self,
-        id: &str,
-        memory_context: &[String],
-    ) -> Result<Task, TaskError> {
+    pub async fn plan_task(&self, id: &str, memory_context: &[String]) -> Result<Task, TaskError> {
         let _guard = self.planning.write().await;
         let mut task = self.require_task(id)?;
         if task.model.trim().is_empty() {
@@ -191,10 +192,15 @@ impl TaskManager {
         task.status = TaskStatus::Draft;
         task.updated_at = now_seconds();
         self.save_task(&task)?;
-        self.emit_event(id, "plan_generated", "Execution plan generated", serde_json::json!({
-            "steps": task.steps.len(),
-            "model": task.model,
-        }));
+        self.emit_event(
+            id,
+            "plan_generated",
+            "Execution plan generated",
+            serde_json::json!({
+                "steps": task.steps.len(),
+                "model": task.model,
+            }),
+        );
         Ok(task)
     }
 
@@ -245,7 +251,9 @@ impl TaskManager {
     pub async fn resume_task(self: &Arc<Self>, id: &str) -> Result<Task, TaskError> {
         let mut task = self.require_task(id)?;
         if task.status != TaskStatus::Paused {
-            return Err(TaskError::Conflict("only paused tasks can be resumed".to_string()));
+            return Err(TaskError::Conflict(
+                "only paused tasks can be resumed".to_string(),
+            ));
         }
         task.status = TaskStatus::Queued;
         task.cancel_requested = false;
@@ -278,14 +286,45 @@ impl TaskManager {
             token.cancel();
         }
         self.store.release_task(id, &self.config.owner_id)?;
-        self.emit_event(id, "task_cancelled", "Task cancelled", serde_json::json!({}));
+        self.emit_event(
+            id,
+            "task_cancelled",
+            "Task cancelled",
+            serde_json::json!({}),
+        );
         self.refresh_runtime_state();
         Ok(task)
     }
 
+    /// Number of task executions currently tracked by this manager.
+    pub async fn active_execution_count(&self) -> usize {
+        self.handles.lock().await.len()
+    }
+
     /// Gracefully stop all work owned by this process without destroying tasks.
     /// Active and queued tasks are paused so they can be resumed explicitly.
+    /// Aborted executions are awaited before their instance claims are released.
     pub async fn shutdown(&self) {
+        let handles: Vec<JoinHandle<()>> = self
+            .handles
+            .lock()
+            .await
+            .drain()
+            .map(|(_, handle)| handle)
+            .collect();
+        let cancellations: Vec<CancellationToken> =
+            self.cancellations.lock().await.values().cloned().collect();
+
+        for token in &cancellations {
+            token.cancel();
+        }
+        for handle in &handles {
+            handle.abort();
+        }
+        for handle in handles {
+            let _ = handle.await;
+        }
+
         let active = match self.list_tasks(None) {
             Ok(tasks) => tasks,
             Err(_) => Vec::new(),
@@ -300,16 +339,6 @@ impl TaskManager {
                 let _ = self.pause_task(&task.id).await;
             }
         }
-        let mut handles = self.handles.lock().await;
-        for (_id, handle) in handles.drain() {
-            handle.abort();
-        }
-        drop(handles);
-        let cancellations = self.cancellations.lock().await;
-        for token in cancellations.values() {
-            token.cancel();
-        }
-        drop(cancellations);
         self.refresh_runtime_state();
     }
 
@@ -323,7 +352,9 @@ impl TaskManager {
             .get_approval(approval_id)?
             .ok_or_else(|| TaskError::NotFound("approval".to_string()))?;
         if approval.status != ApprovalStatus::Pending {
-            return Err(TaskError::Conflict("approval is already resolved".to_string()));
+            return Err(TaskError::Conflict(
+                "approval is already resolved".to_string(),
+            ));
         }
         let mut task = self.require_task(&approval.request.task_id)?;
         if task
@@ -336,7 +367,8 @@ impl TaskManager {
                 "approval does not match the current pending action".to_string(),
             ));
         }
-        self.store.resolve_approval(approval_id, ApprovalStatus::Approved, note)?;
+        self.store
+            .resolve_approval(approval_id, ApprovalStatus::Approved, note)?;
         task.approval = None;
         if let Some(step) = task
             .steps
@@ -358,16 +390,23 @@ impl TaskManager {
         Ok(task)
     }
 
-    pub async fn reject_action(&self, approval_id: &str, note: Option<&str>) -> Result<Task, TaskError> {
+    pub async fn reject_action(
+        &self,
+        approval_id: &str,
+        note: Option<&str>,
+    ) -> Result<Task, TaskError> {
         let approval = self
             .store
             .get_approval(approval_id)?
             .ok_or_else(|| TaskError::NotFound("approval".to_string()))?;
         if approval.status != ApprovalStatus::Pending {
-            return Err(TaskError::Conflict("approval is already resolved".to_string()));
+            return Err(TaskError::Conflict(
+                "approval is already resolved".to_string(),
+            ));
         }
         let mut task = self.require_task(&approval.request.task_id)?;
-        self.store.resolve_approval(approval_id, ApprovalStatus::Rejected, note)?;
+        self.store
+            .resolve_approval(approval_id, ApprovalStatus::Rejected, note)?;
         task.approval = None;
         if let Some(step) = task
             .steps
@@ -395,9 +434,14 @@ impl TaskManager {
             "Approval rejected",
             serde_json::json!({ "approval_id": approval_id }),
         );
-        self.emit_event(&task.id, "task_failed", "Task failed", serde_json::json!({
-            "reason": "approval rejected"
-        }));
+        self.emit_event(
+            &task.id,
+            "task_failed",
+            "Task failed",
+            serde_json::json!({
+                "reason": "approval rejected"
+            }),
+        );
         self.refresh_runtime_state();
         Ok(task)
     }
@@ -420,7 +464,10 @@ impl TaskManager {
         self.store.list_events(id, limit.clamp(1, 500))
     }
 
-    pub fn get_history(&self, id: &str) -> Result<(Vec<ToolExecution>, Vec<ErrorRecord>), TaskError> {
+    pub fn get_history(
+        &self,
+        id: &str,
+    ) -> Result<(Vec<ToolExecution>, Vec<ErrorRecord>), TaskError> {
         let task = self.require_task(id)?;
         Ok((task.results, task.errors))
     }
@@ -458,6 +505,16 @@ impl TaskManager {
         self.tools.definitions()
     }
 
+    /// Register an additional tool handler. Embedders and lifecycle regressions
+    /// use this to exercise deterministic in-flight executions.
+    pub fn register_tool(
+        &self,
+        definition: crate::types::ToolDefinition,
+        handler: Box<dyn ToolHandler>,
+    ) -> Result<(), TaskError> {
+        self.tools.register(definition, handler)
+    }
+
     pub fn default_model(&self) -> Option<String> {
         self.config.default_model.clone()
     }
@@ -490,11 +547,16 @@ impl TaskManager {
             handle.abort();
         }
         let token = CancellationToken::default();
-        self.cancellations.lock().await.insert(id.clone(), token.clone());
+        self.cancellations
+            .lock()
+            .await
+            .insert(id.clone(), token.clone());
         let task_id = id.clone();
         let manager = Arc::clone(self);
         let handle = tokio::spawn(async move {
-            Arc::clone(&manager).execute_task(task_id.clone(), token).await;
+            Arc::clone(&manager)
+                .execute_task(task_id.clone(), token)
+                .await;
             manager.cancellations.lock().await.remove(&task_id);
             manager.handles.lock().await.remove(&task_id);
         });
@@ -504,11 +566,7 @@ impl TaskManager {
 
     async fn execute_task(self: Arc<Self>, id: String, token: CancellationToken) {
         let owner = self.config.owner_id.clone();
-        if !self
-            .store
-            .claim_task(&id, &owner, 300)
-            .unwrap_or(false)
-        {
+        if !self.store.claim_task(&id, &owner, 300).unwrap_or(false) {
             tracing::debug!("task {id} is already claimed; skipping duplicate execution");
             return;
         }
@@ -601,15 +659,24 @@ impl TaskManager {
             {
                 Some(tool) => tool,
                 None => {
-                    self.complete_step(&mut task, &step_id, serde_json::json!({ "reason": "reasoning step" }));
+                    self.complete_step(
+                        &mut task,
+                        &step_id,
+                        serde_json::json!({ "reason": "reasoning step" }),
+                    );
                     continue;
                 }
             };
             let definition = match self.tools.get(&tool_name) {
                 Some(definition) => definition,
                 None => {
-                    self.fail_step(&mut task, &step_id, &format!("unavailable tool: {tool_name}"), false)
-                        .await;
+                    self.fail_step(
+                        &mut task,
+                        &step_id,
+                        &format!("unavailable tool: {tool_name}"),
+                        false,
+                    )
+                    .await;
                     self.finalize_failed(&mut task, "unavailable tool");
                     break;
                 }
@@ -624,7 +691,8 @@ impl TaskManager {
             ) {
                 Ok(check) => check,
                 Err(e) => {
-                    self.fail_step(&mut task, &step_id, &e.to_string(), false).await;
+                    self.fail_step(&mut task, &step_id, &e.to_string(), false)
+                        .await;
                     self.finalize_failed(&mut task, &e.to_string());
                     break;
                 }
@@ -681,11 +749,7 @@ impl TaskManager {
                 task_id: id.clone(),
                 step_id: step_id.clone(),
                 trusted_directories: self.permissions.trusted_directories(),
-                working_directory: self
-                    .permissions
-                    .trusted_directories()
-                    .first()
-                    .cloned(),
+                working_directory: self.permissions.trusted_directories().first().cloned(),
                 command_timeout_ms: self.config.command_timeout_ms,
                 cancellation: token.clone(),
             };
@@ -707,9 +771,18 @@ impl TaskManager {
                     let execution = ToolExecution {
                         tool: tool_name.clone(),
                         input: step_input.clone(),
-                        stdout: output.get("stdout").and_then(Value::as_str).map(str::to_string),
-                        stderr: output.get("stderr").and_then(Value::as_str).map(str::to_string),
-                        exit_code: output.get("exit_code").and_then(Value::as_i64).map(|v| v as i32),
+                        stdout: output
+                            .get("stdout")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                        stderr: output
+                            .get("stderr")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                        exit_code: output
+                            .get("exit_code")
+                            .and_then(Value::as_i64)
+                            .map(|v| v as i32),
                         output: output.clone(),
                         started_at,
                         completed_at,
@@ -787,7 +860,9 @@ impl TaskManager {
                 let preserved: Vec<GeneratedStep> = task
                     .steps
                     .iter()
-                    .filter(|s| s.status == StepStatus::Completed || s.status == StepStatus::Skipped)
+                    .filter(|s| {
+                        s.status == StepStatus::Completed || s.status == StepStatus::Skipped
+                    })
                     .map(|s| s.plan.clone())
                     .collect();
                 let mut merged = preserved;
@@ -875,7 +950,12 @@ impl TaskManager {
         task.current_step_id = None;
         task.updated_at = now_seconds();
         let _ = self.save_task(task);
-        self.emit_event(&task.id, "task_completed", "Task completed", serde_json::json!({}));
+        self.emit_event(
+            &task.id,
+            "task_completed",
+            "Task completed",
+            serde_json::json!({}),
+        );
     }
 
     fn finalize_failed(&self, task: &mut Task, reason: &str) {
@@ -894,9 +974,14 @@ impl TaskManager {
             });
         }
         let _ = self.save_task(task);
-        self.emit_event(&task.id, "task_failed", "Task failed", serde_json::json!({
-            "reason": reason
-        }));
+        self.emit_event(
+            &task.id,
+            "task_failed",
+            "Task failed",
+            serde_json::json!({
+                "reason": reason
+            }),
+        );
     }
 
     fn finalize_cancelled(&self, task: &mut Task) {
@@ -906,7 +991,12 @@ impl TaskManager {
         task.current_step_id = None;
         task.updated_at = now_seconds();
         let _ = self.save_task(task);
-        self.emit_event(&task.id, "task_cancelled", "Task cancelled", serde_json::json!({}));
+        self.emit_event(
+            &task.id,
+            "task_cancelled",
+            "Task cancelled",
+            serde_json::json!({}),
+        );
     }
 
     fn refresh_runtime_state(&self) {
@@ -915,7 +1005,10 @@ impl TaskManager {
         };
         let state = if tasks.iter().any(|t| t.status == TaskStatus::Running) {
             RuntimeState::Busy
-        } else if tasks.iter().any(|t| t.status == TaskStatus::AwaitingApproval) {
+        } else if tasks
+            .iter()
+            .any(|t| t.status == TaskStatus::AwaitingApproval)
+        {
             RuntimeState::Paused
         } else {
             RuntimeState::Idle

@@ -136,11 +136,7 @@ impl Permission {
     pub fn default_requires_approval(self) -> bool {
         matches!(
             self,
-            Self::FsCreate
-                | Self::FsEdit
-                | Self::FsMove
-                | Self::FsDelete
-                | Self::CommandExecute
+            Self::FsCreate | Self::FsEdit | Self::FsMove | Self::FsDelete | Self::CommandExecute
         )
     }
 }
@@ -426,7 +422,11 @@ impl Task {
 
     pub fn progress(&self) -> u8 {
         if self.steps.is_empty() {
-            return if self.status == TaskStatus::Completed { 100 } else { 0 };
+            return if self.status == TaskStatus::Completed {
+                100
+            } else {
+                0
+            };
         }
         let done = self
             .steps
@@ -448,7 +448,10 @@ impl Task {
             .iter()
             .find(|s| {
                 matches!(s.status, StepStatus::Pending | StepStatus::Queued)
-                    && s.plan.depends_on.iter().all(|d| completed.contains(d.as_str()))
+                    && s.plan
+                        .depends_on
+                        .iter()
+                        .all(|d| completed.contains(d.as_str()))
             })
             .map(|s| s.plan.id.clone())
     }
@@ -457,7 +460,10 @@ impl Task {
         self.steps.iter().all(|s| {
             matches!(
                 s.status,
-                StepStatus::Completed | StepStatus::Skipped | StepStatus::Failed | StepStatus::Cancelled
+                StepStatus::Completed
+                    | StepStatus::Skipped
+                    | StepStatus::Failed
+                    | StepStatus::Cancelled
             )
         })
     }

@@ -12,8 +12,8 @@ use uuid::Uuid;
 use crate::errors::SchedulerError;
 use crate::store::SchedulerStore;
 use crate::types::{
-    CreateScheduleRequest, MissedRunPolicy, RunStatus, Schedule, ScheduleRun, SchedulerStatus,
-    ScheduledLaunchRequest, UpdateScheduleRequest,
+    CreateScheduleRequest, MissedRunPolicy, RunStatus, Schedule, ScheduleRun,
+    ScheduledLaunchRequest, SchedulerStatus, UpdateScheduleRequest,
 };
 
 /// Bridge from a schedule to the existing NOVA task executor.
@@ -212,7 +212,10 @@ impl SchedulerManager {
             .ok_or_else(|| SchedulerError::NotFound(id.to_string()))
     }
 
-    pub fn create_schedule(&self, request: CreateScheduleRequest) -> Result<Schedule, SchedulerError> {
+    pub fn create_schedule(
+        &self,
+        request: CreateScheduleRequest,
+    ) -> Result<Schedule, SchedulerError> {
         let now = Utc::now();
         let next_run_at = request.recurrence.initial_next_run(now);
         let schedule = Schedule {
@@ -332,11 +335,7 @@ impl SchedulerManager {
     }
 
     /// Explicitly set the next occurrence. Used by manual rescheduling and tests.
-    pub fn set_next_run_at(
-        &self,
-        id: &str,
-        at: DateTime<Utc>,
-    ) -> Result<Schedule, SchedulerError> {
+    pub fn set_next_run_at(&self, id: &str, at: DateTime<Utc>) -> Result<Schedule, SchedulerError> {
         let mut schedule = self.get_schedule(id)?;
         schedule.next_run_at = Some(at);
         schedule.enabled = true;
@@ -645,7 +644,6 @@ impl SchedulerManager {
     }
 
     fn emit(&self, kind: impl Into<String>, message: impl Into<String>, payload: Value) {
-        self.sink
-            .emit(SchedulerEvent::new(kind, message, payload));
+        self.sink.emit(SchedulerEvent::new(kind, message, payload));
     }
 }

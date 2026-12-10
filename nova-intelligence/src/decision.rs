@@ -43,13 +43,19 @@ pub fn evaluate(input: &DecisionInput) -> DecisionEvaluation {
     let mut warnings = Vec::new();
     let mut basis = Vec::new();
 
-    if let Some(reason) = input.blocked_reason.as_deref().filter(|s| !s.trim().is_empty()) {
+    if let Some(reason) = input
+        .blocked_reason
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
         return DecisionEvaluation {
             kind: DecisionKind::Blocked,
             selected_alternative_id: None,
             rationale: format!("Decision is blocked: {reason}"),
             basis: vec![reason.to_string()],
-            warnings: vec!["No option may proceed until the blocking constraint is resolved.".into()],
+            warnings: vec![
+                "No option may proceed until the blocking constraint is resolved.".into(),
+            ],
         };
     }
     if input.permission_denied {
@@ -57,7 +63,9 @@ pub fn evaluate(input: &DecisionInput) -> DecisionEvaluation {
             kind: DecisionKind::Blocked,
             selected_alternative_id: None,
             rationale: "Required permissions or approvals are unavailable.".into(),
-            basis: vec!["Permission boundaries are authoritative for intelligence decisions.".into()],
+            basis: vec![
+                "Permission boundaries are authoritative for intelligence decisions.".into(),
+            ],
             warnings: vec!["Intelligence cannot grant permissions or bypass approvals.".into()],
         };
     }
@@ -70,9 +78,7 @@ pub fn evaluate(input: &DecisionInput) -> DecisionEvaluation {
                 input.missing_information.join("; ")
             ),
             basis: input.missing_information.clone(),
-            warnings: vec![
-                "Missing knowledge was not treated as a preference ambiguity.".into(),
-            ],
+            warnings: vec!["Missing knowledge was not treated as a preference ambiguity.".into()],
         };
     }
     if input.alternatives.is_empty() {
@@ -171,7 +177,9 @@ pub fn evaluate(input: &DecisionInput) -> DecisionEvaluation {
         .iter()
         .any(|alternative| alternative.evidence.iter().any(|item| item.verified));
     if !verified_any && input.user_preferences.is_empty() {
-        warnings.push("No alternative has verified evidence; this remains a heuristic recommendation.".into());
+        warnings.push(
+            "No alternative has verified evidence; this remains a heuristic recommendation.".into(),
+        );
     }
 
     if top_score < MIN_DECISION_SCORE {

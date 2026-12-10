@@ -87,9 +87,7 @@ fn require_gate(state: &AppState) -> Result<(), ApiError> {
 
 fn map_error(error: ImprovementError) -> ApiError {
     let status = match error {
-        ImprovementError::Invalid(_) | ImprovementError::InvalidState(_) => {
-            StatusCode::BAD_REQUEST
-        }
+        ImprovementError::Invalid(_) | ImprovementError::InvalidState(_) => StatusCode::BAD_REQUEST,
         ImprovementError::NotFound(_) => StatusCode::NOT_FOUND,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
@@ -100,16 +98,16 @@ fn map_error(error: ImprovementError) -> ApiError {
 }
 
 fn to_json<T: serde::Serialize>(value: T) -> Result<Json<Value>, ApiError> {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(|e| ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: e.to_string(),
-        })
+    serde_json::to_value(value).map(Json).map_err(|e| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: e.to_string(),
+    })
 }
 
 fn emit(state: &AppState, kind: &str, payload: Value) {
-    let _ = state.events.send(AgentEvent::new(kind, payload.to_string()));
+    let _ = state
+        .events
+        .send(AgentEvent::new(kind, payload.to_string()));
 }
 
 pub async fn status(

@@ -2,7 +2,7 @@
 
 Scope: headless Windows server validation with the actual release executable, dashboard connectivity, and supplied-logo integration. Phase 8.3 was not started.
 
-All tests used isolated configuration/data under `C:\Users\edvin\AppData\Local\Temp\nova-phase8.2`. No service, firewall, router, or UPnP changes were made; no public port was exposed; no real production credentials were introduced.
+All tests used isolated configuration/data under `C:\Users\<user>\AppData\Local\Temp\nova-phase8.2`. No service, firewall, router, or UPnP changes were made; no public port was exposed; no real production credentials were introduced.
 
 ## Final artifacts
 
@@ -67,7 +67,7 @@ The desktop release binary was rebuilt after the final dashboard credential-vali
 
 ## Evidence
 
-Primary evidence under `C:\Users\edvin\AppData\Local\Temp\nova-phase8.2`:
+Primary evidence under `C:\Users\<user>\AppData\Local\Temp\nova-phase8.2`:
 
 - `final-http-probes.txt`
 - `final-network-probes.txt`

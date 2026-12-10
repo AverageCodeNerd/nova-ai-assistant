@@ -5,8 +5,8 @@ use axum::{
     Json,
 };
 use futures_util::StreamExt;
-use nova_models::{ChatMessage, ChatRequest, ProviderError, Role};
 use nova_memory::{MemoryAnalysisResult, MemorySearchQuery};
+use nova_models::{ChatMessage, ChatRequest, ProviderError, Role};
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -235,7 +235,10 @@ pub async fn chat(
         if enable_memory && !full_response.trim().is_empty() {
             let mut extraction_input = conversation.clone();
             extraction_input.push(("assistant".to_string(), full_response));
-            match memory.analyze_and_store(&extraction_input, project_id.as_deref()).await {
+            match memory
+                .analyze_and_store(&extraction_input, project_id.as_deref())
+                .await
+            {
                 Ok(result) => {
                     let payload: MemoryAnalysisResult = result;
                     let event = serde_json::json!({

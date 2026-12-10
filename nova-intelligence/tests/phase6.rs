@@ -10,7 +10,7 @@ use nova_intelligence::{
     ExperienceKind, FactorScores, FeedbackRequest, IntelligenceEvent, IntelligenceEventSink,
     IntelligenceManager, IntelligenceSettingsPatch, IntelligenceStartupConfig, LaunchRequest,
     ModelRoute, PlanValidationRequest, ResolveDecisionInput, RoutingPreferences, RoutingTaskKind,
-    VerificationEvidence, VerificationStage, VerificationOutcome,
+    VerificationEvidence, VerificationOutcome, VerificationStage,
 };
 use nova_models::{
     ChatRequest, ModelDetails, ModelInfo, ModelProvider, ProviderError, ProviderStatus, StreamChunk,
@@ -90,7 +90,10 @@ impl ModelProvider for MockProvider {
             .ok_or_else(|| ProviderError::ModelNotFound(name.to_string()))
     }
 
-    async fn chat(&self, _request: ChatRequest) -> Result<nova_models::ChatResponse, ProviderError> {
+    async fn chat(
+        &self,
+        _request: ChatRequest,
+    ) -> Result<nova_models::ChatResponse, ProviderError> {
         Err(ProviderError::InvalidRequest(
             "the intelligence core never performs inference in these tests".to_string(),
         ))
@@ -122,10 +125,7 @@ impl RecordingSink {
 
 impl IntelligenceEventSink for RecordingSink {
     fn emit(&self, event: IntelligenceEvent) {
-        self.events
-            .lock()
-            .expect("event lock")
-            .push(event);
+        self.events.lock().expect("event lock").push(event);
     }
 }
 
@@ -263,16 +263,16 @@ fn test_manager(
 
 #[test]
 fn decisions_separate_missing_knowledge_preference_ambiguity_and_unknown() {
-    let (manager, events, _directory) = test_manager(
-        IntelligenceStartupConfig::default(),
-        Vec::new(),
-        None,
-    );
+    let (manager, events, _directory) =
+        test_manager(IntelligenceStartupConfig::default(), Vec::new(), None);
 
     let decided = manager
         .create_decision(DecisionInput {
             question: "Which local model should handle this task?".to_string(),
-            alternatives: vec![alternative("a", "Option A", 10), alternative("b", "Option B", 0)],
+            alternatives: vec![
+                alternative("a", "Option A", 10),
+                alternative("b", "Option B", 0),
+            ],
             verified_facts: vec!["Option A is installed locally".to_string()],
             ..DecisionInput::default()
         })
@@ -280,13 +280,19 @@ fn decisions_separate_missing_knowledge_preference_ambiguity_and_unknown() {
     assert_eq!(decided.kind, DecisionKind::Decided);
     assert_eq!(decided.status, DecisionStatus::Resolved);
     assert_eq!(decided.recommendation.as_deref(), Some("Option A"));
-    assert!(decided.evaluation.rationale.contains("not a calibrated probability"));
+    assert!(decided
+        .evaluation
+        .rationale
+        .contains("not a calibrated probability"));
     assert!(!decided.evaluation.rationale.contains('%'));
 
     let ambiguous = manager
         .create_decision(DecisionInput {
             question: "Which deployment approach should we use?".to_string(),
-            alternatives: vec![alternative("a", "Option A", 8), alternative("b", "Option B", 7)],
+            alternatives: vec![
+                alternative("a", "Option A", 8),
+                alternative("b", "Option B", 7),
+            ],
             ..DecisionInput::default()
         })
         .expect("ambiguous");
@@ -306,7 +312,10 @@ fn decisions_separate_missing_knowledge_preference_ambiguity_and_unknown() {
     let preference = manager
         .create_decision(DecisionInput {
             question: "Which deployment approach should we use?".to_string(),
-            alternatives: vec![alternative("a", "Option A", 8), alternative("b", "Option B", 7)],
+            alternatives: vec![
+                alternative("a", "Option A", 8),
+                alternative("b", "Option B", 7),
+            ],
             user_preferences: vec!["User prefers the second approach".to_string()],
             preferred_alternative_ids: vec!["b".to_string()],
             ..DecisionInput::default()
@@ -363,15 +372,15 @@ fn decisions_separate_missing_knowledge_preference_ambiguity_and_unknown() {
 
 #[test]
 fn decision_resolution_rejects_invalid_choices_and_records_the_user_decision() {
-    let (manager, events, _directory) = test_manager(
-        IntelligenceStartupConfig::default(),
-        Vec::new(),
-        None,
-    );
+    let (manager, events, _directory) =
+        test_manager(IntelligenceStartupConfig::default(), Vec::new(), None);
     let decision = manager
         .create_decision(DecisionInput {
             question: "Which option should be used?".to_string(),
-            alternatives: vec![alternative("a", "Option A", 8), alternative("b", "Option B", 7)],
+            alternatives: vec![
+                alternative("a", "Option A", 8),
+                alternative("b", "Option B", 7),
+            ],
             ..DecisionInput::default()
         })
         .expect("decision");
@@ -439,11 +448,8 @@ fn decision_scoring_uses_documented_ordinal_rules_not_percentages() {
 
 #[test]
 fn a_single_viable_alternative_decides_without_a_runner_up_panic() {
-    let (manager, _events, _directory) = test_manager(
-        IntelligenceStartupConfig::default(),
-        Vec::new(),
-        None,
-    );
+    let (manager, _events, _directory) =
+        test_manager(IntelligenceStartupConfig::default(), Vec::new(), None);
     let decision = manager
         .create_decision(DecisionInput {
             question: "Only one local option remains".to_string(),
@@ -469,10 +475,7 @@ async fn routing_uses_installed_models_and_flags_only_real_fallback() {
     manager
         .update_routing_preferences(RoutingPreferences {
             default_model: Some("general".to_string()),
-            preferred_models: HashMap::from([(
-                "programming".to_string(),
-                "coder".to_string(),
-            )]),
+            preferred_models: HashMap::from([("programming".to_string(), "coder".to_string())]),
         })
         .expect("preferences");
 
@@ -514,7 +517,9 @@ async fn routing_uses_installed_models_and_flags_only_real_fallback() {
         .await
         .expect("explicit route");
     assert_eq!(explicit.selected_model.as_deref(), Some("general"));
-    assert!(events.kinds().contains(&"intelligence.model_routed".to_string()));
+    assert!(events
+        .kinds()
+        .contains(&"intelligence.model_routed".to_string()));
 }
 
 #[test]
@@ -543,7 +548,10 @@ fn routing_without_installed_models_never_selects_or_downloads_one() {
         None,
         true,
     );
-    assert_eq!(route_with_estimate.selected_model.as_deref(), Some("unknown"));
+    assert_eq!(
+        route_with_estimate.selected_model.as_deref(),
+        Some("unknown")
+    );
     assert!(route_with_estimate.candidates[0]
         .warnings
         .iter()
@@ -761,8 +769,7 @@ async fn delegation_enforces_scopes_limits_and_permission_inheritance() {
     config.max_delegation_depth = 1;
     config.max_model_calls_per_task = 4;
     let launcher = Arc::new(MockLauncher::default());
-    let (manager, _events, _directory) =
-        test_manager(config, Vec::new(), Some(launcher.clone()));
+    let (manager, _events, _directory) = test_manager(config, Vec::new(), Some(launcher.clone()));
     manager.set_allowed_permissions(vec![
         "fs.read".to_string(),
         "fs.list".to_string(),
@@ -785,7 +792,10 @@ async fn delegation_enforces_scopes_limits_and_permission_inheritance() {
         .await
         .expect("delegate analyst");
     assert_eq!(delegated.role, "analyst");
-    assert_eq!(delegated.status, nova_intelligence::DelegationStatus::Running);
+    assert_eq!(
+        delegated.status,
+        nova_intelligence::DelegationStatus::Running
+    );
     assert_eq!(delegated.depth, 0);
     assert_eq!(delegated.context, vec!["only this summary".to_string()]);
     assert_eq!(
@@ -794,7 +804,10 @@ async fn delegation_enforces_scopes_limits_and_permission_inheritance() {
     );
     let mut inherited = delegated.inherited_permissions.clone();
     inherited.sort();
-    assert_eq!(inherited, vec!["fs.list".to_string(), "fs.read".to_string()]);
+    assert_eq!(
+        inherited,
+        vec!["fs.list".to_string(), "fs.read".to_string()]
+    );
     assert_eq!(delegated.limits.max_model_calls, 4);
 
     let launch = launcher
@@ -856,7 +869,10 @@ async fn delegation_enforces_scopes_limits_and_permission_inheritance() {
         })
         .await
         .expect("explicit permission subset");
-    assert_eq!(explicit.inherited_permissions, vec!["fs.create".to_string()]);
+    assert_eq!(
+        explicit.inherited_permissions,
+        vec!["fs.create".to_string()]
+    );
     assert_eq!(explicit.depth, 1);
 
     let too_deep = manager
@@ -934,8 +950,11 @@ async fn delegation_concurrency_limit_blocks_uncontrolled_spawning() {
 #[tokio::test]
 async fn delegation_refresh_consumes_structured_task_results() {
     let launcher = Arc::new(MockLauncher::default());
-    let (manager, events, _directory) =
-        test_manager(IntelligenceStartupConfig::default(), Vec::new(), Some(launcher.clone()));
+    let (manager, events, _directory) = test_manager(
+        IntelligenceStartupConfig::default(),
+        Vec::new(),
+        Some(launcher.clone()),
+    );
     manager.set_allowed_permissions(vec!["fs.read".to_string()]);
     let delegated = manager
         .delegate(DelegationRequest {
@@ -966,7 +985,10 @@ async fn delegation_refresh_consumes_structured_task_results() {
         .await
         .expect("refresh delegations");
     assert_eq!(updated.len(), 1);
-    assert_eq!(updated[0].status, nova_intelligence::DelegationStatus::Completed);
+    assert_eq!(
+        updated[0].status,
+        nova_intelligence::DelegationStatus::Completed
+    );
     assert_eq!(
         updated[0]
             .result
@@ -986,11 +1008,8 @@ async fn delegation_refresh_consumes_structured_task_results() {
 
 #[test]
 fn learning_records_feedback_and_only_prepares_memory_when_requested() {
-    let (manager, _events, _directory) = test_manager(
-        IntelligenceStartupConfig::default(),
-        Vec::new(),
-        None,
-    );
+    let (manager, _events, _directory) =
+        test_manager(IntelligenceStartupConfig::default(), Vec::new(), None);
     let (silent, candidate) = manager
         .record_experience(FeedbackRequest {
             kind: ExperienceKind::UserPreference,
@@ -1018,7 +1037,10 @@ fn learning_records_feedback_and_only_prepares_memory_when_requested() {
         .expect("proposed feedback");
     assert_eq!(proposal.occurrences, 2);
     let candidate = candidate.expect("memory candidate");
-    assert_eq!(candidate.content, "Prefer local routing: Keep routing local");
+    assert_eq!(
+        candidate.content,
+        "Prefer local routing: Keep routing local"
+    );
     assert_eq!(candidate.confidence, 0.6);
     assert_eq!(candidate.source, "user_feedback");
     assert_eq!(proposal.memory_pending_id, None);
@@ -1026,7 +1048,10 @@ fn learning_records_feedback_and_only_prepares_memory_when_requested() {
     let linked = manager
         .mark_memory_pending(&proposal.id, "pending-memory-1")
         .expect("link pending memory");
-    assert_eq!(linked.memory_pending_id.as_deref(), Some("pending-memory-1"));
+    assert_eq!(
+        linked.memory_pending_id.as_deref(),
+        Some("pending-memory-1")
+    );
 
     let (_failed, failed_candidate) = manager
         .record_experience(FeedbackRequest {

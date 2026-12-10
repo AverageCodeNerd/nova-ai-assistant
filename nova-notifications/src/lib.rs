@@ -7,6 +7,6 @@ pub use errors::NotificationError;
 pub use manager::NotificationManager;
 pub use store::NotificationStore;
 pub use types::{
-    should_notify, severity_for, title_for, Notification, NotificationSeverity, NotificationStartupConfig,
-    NotificationStatus,
+    severity_for, should_notify, title_for, Notification, NotificationSeverity,
+    NotificationStartupConfig, NotificationStatus,
 };

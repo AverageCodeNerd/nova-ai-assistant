@@ -1,6 +1,7 @@
 use crate::errors::ImprovementError;
 use crate::types::{ImprovementProposal, ImprovementStatus, Metric, ProposalStatus};
 use chrono::Utc;
+use nova_platform::fs::{prepare_private_database, secure_sqlite_sidecars};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 use std::sync::Mutex;
@@ -11,9 +12,7 @@ pub struct ImprovementStore {
 
 impl ImprovementStore {
     pub fn open(path: &Path) -> Result<Self, ImprovementError> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
+        prepare_private_database(path)?;
         let conn = Connection::open(path)?;
         conn.execute_batch(
             "PRAGMA busy_timeout = 5000;
@@ -31,16 +30,17 @@ impl ImprovementStore {
                  updated_at TEXT NOT NULL
              );",
         )?;
+        secure_sqlite_sidecars(path)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
     }
 
-    pub fn insert_proposal(
-        &self,
-        proposal: &ImprovementProposal,
-    ) -> Result<(), ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+    pub fn insert_proposal(&self, proposal: &ImprovementProposal) -> Result<(), ImprovementError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let json = serde_json::to_string(proposal)?;
         conn.execute(
             "INSERT OR REPLACE INTO proposals(id, status, created_at, proposal_json)
@@ -55,18 +55,15 @@ impl ImprovementStore {
         Ok(())
     }
 
-    pub fn update_proposal(
-        &self,
-        proposal: &ImprovementProposal,
-    ) -> Result<(), ImprovementError> {
+    pub fn update_proposal(&self, proposal: &ImprovementProposal) -> Result<(), ImprovementError> {
         self.insert_proposal(proposal)
     }
 
-    pub fn get_proposal(
-        &self,
-        id: &str,
-    ) -> Result<Option<ImprovementProposal>, ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+    pub fn get_proposal(&self, id: &str) -> Result<Option<ImprovementProposal>, ImprovementError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let json: Option<String> = conn
             .query_row(
                 "SELECT proposal_json FROM proposals WHERE id=?1",
@@ -79,15 +76,14 @@ impl ImprovementStore {
             .map_err(ImprovementError::from)
     }
 
-    pub fn list_proposals(
-        &self,
-        limit: i64,
-    ) -> Result<Vec<ImprovementProposal>, ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+    pub fn list_proposals(&self, limit: i64) -> Result<Vec<ImprovementProposal>, ImprovementError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let limit = limit.clamp(1, 500);
-        let mut stmt = conn.prepare(
-            "SELECT proposal_json FROM proposals ORDER BY created_at DESC LIMIT ?1",
-        )?;
+        let mut stmt =
+            conn.prepare("SELECT proposal_json FROM proposals ORDER BY created_at DESC LIMIT ?1")?;
         let rows = stmt.query_map(params![limit], |row| row.get::<_, String>(0))?;
         let mut out = Vec::new();
         for row in rows {
@@ -97,7 +93,10 @@ impl ImprovementStore {
     }
 
     pub fn status(&self) -> Result<ImprovementStatus, ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let count = |status: ProposalStatus| -> Result<usize, ImprovementError> {
             let value: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM proposals WHERE status=?1",
@@ -116,7 +115,10 @@ impl ImprovementStore {
     }
 
     pub fn record_metric(&self, metric: &Metric) -> Result<(), ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         conn.execute(
             "INSERT INTO metrics(name, value, updated_at) VALUES(?1, ?2, ?3)
              ON CONFLICT(name) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
@@ -126,7 +128,10 @@ impl ImprovementStore {
     }
 
     pub fn list_metrics(&self) -> Result<Vec<Metric>, ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let mut stmt = conn.prepare("SELECT name, value FROM metrics ORDER BY name")?;
         let rows = stmt.query_map([], |row| {
             Ok(Metric {
@@ -142,11 +147,16 @@ impl ImprovementStore {
     }
 
     pub fn metric(&self, name: &str) -> Result<Option<i64>, ImprovementError> {
-        let conn = self.conn.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let value: Option<i64> = conn
-            .query_row("SELECT value FROM metrics WHERE name=?1", params![name], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT value FROM metrics WHERE name=?1",
+                params![name],
+                |row| row.get(0),
+            )
             .optional()?;
         Ok(value)
     }

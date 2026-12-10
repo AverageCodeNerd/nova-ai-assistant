@@ -17,3 +17,6 @@ vite.config.d.ts
 *.pfx
 *.p12
 *.token
+
+# Local Claude Code tooling (launch configs, session worktrees)
+.claude/

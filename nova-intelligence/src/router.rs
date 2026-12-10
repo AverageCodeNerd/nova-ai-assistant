@@ -1,6 +1,4 @@
-use crate::types::{
-    ModelRoute, RouteCandidate, RoutingPreferences, RoutingTaskKind,
-};
+use crate::types::{ModelRoute, RouteCandidate, RoutingPreferences, RoutingTaskKind};
 use nova_models::ModelInfo;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -15,7 +13,10 @@ fn context_window(model: &ModelInfo) -> (u64, bool) {
         return (length, true);
     }
     let known_long = model.capabilities.iter().any(|capability| {
-        matches!(capability.to_ascii_lowercase().as_str(), "long_context" | "long-context")
+        matches!(
+            capability.to_ascii_lowercase().as_str(),
+            "long_context" | "long-context"
+        )
     });
     (if known_long { 32_768 } else { 4_096 }, false)
 }
@@ -100,7 +101,10 @@ fn kind_score(model: &ModelInfo, kind: RoutingTaskKind) -> (i32, &'static str) {
             } else if has_any(&identity, &["reason", "think", "plan"]) {
                 (5, "reasoning-oriented model suits complex planning")
             } else if large {
-                (2, "large model may help, but reasoning capability is unverified")
+                (
+                    2,
+                    "large model may help, but reasoning capability is unverified",
+                )
             } else {
                 (0, "no complex-planning signal in installed metadata")
             }
@@ -109,7 +113,10 @@ fn kind_score(model: &ModelInfo, kind: RoutingTaskKind) -> (i32, &'static str) {
             if small || has_any(&identity, &["fast", "mini", "nano", "flash"]) {
                 (6, "small/fast model suits lightweight classification")
             } else if has_any(&identity, &["instruct"]) {
-                (2, "instruction model can classify but is not optimized for it")
+                (
+                    2,
+                    "instruction model can classify but is not optimized for it",
+                )
             } else {
                 (0, "no lightweight classification signal")
             }
@@ -126,7 +133,10 @@ fn memory_score(size: Option<f64>, available_memory_mb: Option<u64>) -> (i32, Op
         return (0, None);
     };
     let Some(billions) = size else {
-        return (-1, Some("model parameter size is unknown; memory fit could not be verified".into()));
+        return (
+            -1,
+            Some("model parameter size is unknown; memory fit could not be verified".into()),
+        );
     };
     let estimated_mb = billions * 2_000.0;
     if estimated_mb <= memory_mb as f64 {
@@ -156,7 +166,9 @@ pub fn route(
     let mut preferred_installed = false;
 
     if !routing_enabled {
-        warnings.push("intelligent routing is disabled; only explicit/default selection applies".into());
+        warnings.push(
+            "intelligent routing is disabled; only explicit/default selection applies".into(),
+        );
     }
 
     let preferred = preferences
@@ -191,7 +203,8 @@ pub fn route(
         let (window, known_window) = context_window(model);
         let mut model_warnings = Vec::new();
         if !known_window {
-            model_warnings.push("context window was not reported; using a conservative estimate".into());
+            model_warnings
+                .push("context window was not reported; using a conservative estimate".into());
         }
         if required_context_tokens > window {
             model_warnings.push(format!(
@@ -199,7 +212,8 @@ pub fn route(
             ));
         }
         let (kind_points, kind_reason) = kind_score(model, task_kind);
-        let (memory_points, memory_warning) = memory_score(parameter_billions(model), available_memory_mb);
+        let (memory_points, memory_warning) =
+            memory_score(parameter_billions(model), available_memory_mb);
         if let Some(warning) = memory_warning {
             model_warnings.push(warning);
         }
@@ -219,11 +233,12 @@ pub fn route(
             score -= 6;
         }
         if !routing_enabled {
-            score = if default == Some(model.name.as_str()) || preferred == Some(model.name.as_str()) {
-                10
-            } else {
-                0
-            };
+            score =
+                if default == Some(model.name.as_str()) || preferred == Some(model.name.as_str()) {
+                    10
+                } else {
+                    0
+                };
         }
         candidates.push(RouteCandidate {
             name: model.name.clone(),
@@ -246,7 +261,11 @@ pub fn route(
         preferred
             .filter(|_| preferred_installed)
             .map(str::to_string)
-            .or_else(|| default.filter(|name| installed.contains(name)).map(str::to_string))
+            .or_else(|| {
+                default
+                    .filter(|name| installed.contains(name))
+                    .map(str::to_string)
+            })
     };
 
     // A fallback is only meaningful when a requested model was unavailable.

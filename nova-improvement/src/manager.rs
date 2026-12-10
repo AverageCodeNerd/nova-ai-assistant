@@ -5,6 +5,7 @@ use crate::types::{
     ProposalStatus,
 };
 use chrono::Utc;
+use nova_platform::fs::{ensure_private_dir, read_private_file, write_private_file};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -23,7 +24,7 @@ impl ImprovementManager {
         directory: &Path,
         initial_values: HashMap<String, i64>,
     ) -> Result<Self, ImprovementError> {
-        std::fs::create_dir_all(directory)?;
+        ensure_private_dir(directory)?;
         Ok(Self {
             store: ImprovementStore::open(&directory.join("improvement.sqlite3"))?,
             db_path: directory.join("improvement.sqlite3"),
@@ -53,7 +54,11 @@ impl ImprovementManager {
         self.store.list_metrics()
     }
 
-    pub fn record_metric(&self, name: impl Into<String>, value: i64) -> Result<(), ImprovementError> {
+    pub fn record_metric(
+        &self,
+        name: impl Into<String>,
+        value: i64,
+    ) -> Result<(), ImprovementError> {
         self.store.record_metric(&Metric::new(name, value))
     }
 
@@ -68,7 +73,10 @@ impl ImprovementManager {
                 "target is not allowed: {target}"
             )));
         }
-        let _guard = self.file_lock.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let _guard = self
+            .file_lock
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         if let Some(text) = self.read_overrides()? {
             let doc: toml::Value = toml::from_str(&text)?;
             if let Some((section, key)) = target.split_once('.') {
@@ -99,8 +107,7 @@ impl ImprovementManager {
                 "title and rationale must each be at least 3 characters".to_string(),
             ));
         }
-        validate_target_value(&target, proposed_value)
-            .map_err(ImprovementError::Invalid)?;
+        validate_target_value(&target, proposed_value).map_err(ImprovementError::Invalid)?;
         let current_value = self.current_value(&target)?;
         let proposal = ImprovementProposal {
             id: Uuid::new_v4().to_string(),
@@ -170,11 +177,7 @@ impl ImprovementManager {
         Ok(created)
     }
 
-    pub fn review(
-        &self,
-        id: &str,
-        approve: bool,
-    ) -> Result<ImprovementProposal, ImprovementError> {
+    pub fn review(&self, id: &str, approve: bool) -> Result<ImprovementProposal, ImprovementError> {
         let mut proposal = self.require_proposal(id)?;
         if proposal.status != ProposalStatus::Proposed {
             return Err(ImprovementError::InvalidState(format!(
@@ -205,7 +208,10 @@ impl ImprovementManager {
         validate_target_value(&proposal.target, proposal.proposed_value)
             .map_err(ImprovementError::Invalid)?;
 
-        let _guard = self.file_lock.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let _guard = self
+            .file_lock
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         let applied_conflict = self.store.list_proposals(500)?.into_iter().any(|other| {
             other.id != proposal.id
                 && other.target == proposal.target
@@ -237,9 +243,12 @@ impl ImprovementManager {
                 proposal.status.as_str()
             )));
         }
-        let _guard = self.file_lock.lock().map_err(|_| ImprovementError::LockPoisoned)?;
+        let _guard = self
+            .file_lock
+            .lock()
+            .map_err(|_| ImprovementError::LockPoisoned)?;
         match proposal.snapshot_before.as_deref() {
-            Some(text) => std::fs::write(&self.overrides_path, text)?,
+            Some(text) => write_private_file(&self.overrides_path, text.as_bytes())?,
             None => match std::fs::remove_file(&self.overrides_path) {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -259,11 +268,13 @@ impl ImprovementManager {
     }
 
     fn read_overrides(&self) -> Result<Option<String>, ImprovementError> {
-        match std::fs::read_to_string(&self.overrides_path) {
-            Ok(text) => Ok(Some(text)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
+        if !self.overrides_path.exists() {
+            return Ok(None);
         }
+        let bytes = read_private_file(&self.overrides_path)?;
+        String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|error| ImprovementError::Invalid(error.to_string()))
     }
 
     fn read_target_value(&self, target: &str) -> Result<Option<i64>, ImprovementError> {
@@ -281,11 +292,7 @@ impl ImprovementManager {
             .or_else(|| self.initial_values.get(target).copied()))
     }
 
-    fn write_target_value(
-        &self,
-        target: &str,
-        value: i64,
-    ) -> Result<String, ImprovementError> {
+    fn write_target_value(&self, target: &str, value: i64) -> Result<String, ImprovementError> {
         let (section, key) = target
             .split_once('.')
             .ok_or_else(|| ImprovementError::Invalid(format!("invalid target: {target}")))?;
@@ -302,7 +309,7 @@ impl ImprovementManager {
         })?;
         section_table.insert(key.to_string(), toml::Value::Integer(value));
         let written = toml::to_string_pretty(&doc)?;
-        std::fs::write(&self.overrides_path, &written)?;
+        write_private_file(&self.overrides_path, written.as_bytes())?;
         Ok(written)
     }
 }

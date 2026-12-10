@@ -102,11 +102,7 @@ impl PlatformPaths {
 
     /// Resolve a named application root. Explicit application names are useful
     /// for tests and for future secondary components.
-    pub fn app_dir_named(
-        &self,
-        kind: PathKind,
-        app: &str,
-    ) -> Result<PathBuf, PathResolutionError> {
+    pub fn app_dir_named(&self, kind: PathKind, app: &str) -> Result<PathBuf, PathResolutionError> {
         #[cfg(windows)]
         {
             let _ = kind;
@@ -117,11 +113,7 @@ impl PlatformPaths {
                 .unwrap_or_else(|| PathBuf::from("."));
             // Preserve the historic forward-slash string shape used by NOVA on
             // Windows. Installed task identity is derived from that shape.
-            Ok(PathBuf::from(format!(
-                "{}/{}",
-                home.to_string_lossy(),
-                app
-            )))
+            Ok(PathBuf::from(format!("{}/{}", home.to_string_lossy(), app)))
         }
 
         #[cfg(not(windows))]
@@ -152,9 +144,7 @@ impl PlatformPaths {
 
         #[cfg(not(windows))]
         {
-            Ok(self
-                .app_dir_named(PathKind::Config, app)?
-                .join(filename))
+            Ok(self.app_dir_named(PathKind::Config, app)?.join(filename))
         }
     }
 
@@ -166,14 +156,20 @@ impl PlatformPaths {
 
     #[cfg(not(windows))]
     fn data_base(&self) -> Option<PathBuf> {
-        absolute_or_none(self.xdg_data_home.clone())
-            .or_else(|| self.home.as_ref().map(|home| home.join(".local").join("share")))
+        absolute_or_none(self.xdg_data_home.clone()).or_else(|| {
+            self.home
+                .as_ref()
+                .map(|home| home.join(".local").join("share"))
+        })
     }
 
     #[cfg(not(windows))]
     fn state_base(&self) -> Option<PathBuf> {
-        absolute_or_none(self.xdg_state_home.clone())
-            .or_else(|| self.home.as_ref().map(|home| home.join(".local").join("state")))
+        absolute_or_none(self.xdg_state_home.clone()).or_else(|| {
+            self.home
+                .as_ref()
+                .map(|home| home.join(".local").join("state"))
+        })
     }
 
     #[cfg(not(windows))]
@@ -426,7 +422,12 @@ mod tests {
         } else {
             PathKind::Data
         };
-        assert_eq!(windows_or_linux_paths().app_dir_named(kind, "custom-app").unwrap(), expected);
+        assert_eq!(
+            windows_or_linux_paths()
+                .app_dir_named(kind, "custom-app")
+                .unwrap(),
+            expected
+        );
     }
 
     #[cfg(windows)]

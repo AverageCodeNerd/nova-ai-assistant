@@ -57,7 +57,8 @@ pub fn validate_plan(request: &PlanValidationRequest) -> Result<PlanAssessment, 
             .map(|tool| tool.approval_required)
             .unwrap_or(false)
     }) {
-        prerequisites.push("One or more steps require exact user approval before execution.".into());
+        prerequisites
+            .push("One or more steps require exact user approval before execution.".into());
     }
     if !plan.expected_outcome.trim().is_empty() {
         prerequisites.push(format!(
@@ -107,9 +108,7 @@ pub fn verify(
         VerificationOutcome::ActionFailed
     } else if stage == VerificationStage::Before {
         VerificationOutcome::ActionAttempted
-    } else if stage == VerificationStage::After
-        && !evidence.expected_outcome.trim().is_empty()
-    {
+    } else if stage == VerificationStage::After && !evidence.expected_outcome.trim().is_empty() {
         if !evidence.observed_outcome.trim().is_empty()
             && normalized(&evidence.expected_outcome) == normalized(&evidence.observed_outcome)
         {
@@ -125,7 +124,14 @@ pub fn verify(
         VerificationOutcome::ActionAttempted
     };
 
-    evidence_notes.push(format!("reported status: {}", if status.is_empty() { "unknown" } else { &status }));
+    evidence_notes.push(format!(
+        "reported status: {}",
+        if status.is_empty() {
+            "unknown"
+        } else {
+            &status
+        }
+    ));
     evidence_notes.push(format!(
         "steps: {}/{} complete; recorded tool results: {}",
         evidence.steps_completed, evidence.steps_total, evidence.results_count

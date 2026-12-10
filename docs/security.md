@@ -3,7 +3,9 @@
 ## Network defaults
 
 - Standalone desktop has **no NOVA HTTP listener**. The frontend calls the in-process engine through Tauri IPC. The only local network dependency is the local model provider (Ollama on `127.0.0.1:11434`), which is not a NOVA transport.
+- The desktop webview runs under a Content Security Policy (`src-tauri/tauri.conf.json`): scripts only from the app itself, no plugins or framing, images limited to the app plus `data:`/`blob:`, and network connections limited to Tauri IPC, HTTPS/WSS, and plain HTTP/WS on loopback (matching the dashboard URL rules). `devCsp` is unset so the Vite dev server keeps working.
 - `nova-server.exe` binds to `127.0.0.1:8765` by default.
+- The legacy `nova-agent` HTTP listener sends CORS headers only for the exact origins in `ALLOWED_CORS_ORIGINS` (`nova-agent/src/lib.rs`: the Tauri webview origins and the Vite dev server on port 1420). It previously allowed any origin.
 - Non-loopback binds require `server.allow_remote = true` plus a valid TLS certificate and private key. Startup fails otherwise. Plaintext remote servers are not possible.
 - Relative TLS certificate/key, credential-store, and engine-config paths resolve from the directory containing `nova-server.toml`, not the process working directory. Explicit `--config` paths are required for CLI credential commands.
 - NOVA makes no firewall changes, no router/UPnP configuration, and installs no persistent Windows service automatically.
@@ -62,9 +64,9 @@ Intelligence never grants a permission it did not receive, and a model instructi
 ## Phase 8.3 validation notes
 
 - Host validation now accepts the HTTP/2 `:authority` value as well as the HTTP/1.1 `Host` header. Both are checked against the exact `allowed_hosts` allowlist and port; no wildcard matching was added.
-- The packaged desktop dashboard sends `Origin: http://tauri.localhost`. This origin must be listed explicitly in `allowed_origins` for a remote server. Invalid origins remain `403`.
+- The Windows packaged desktop dashboard sends `Origin: http://tauri.localhost`. This origin must be listed explicitly in `allowed_origins` for a remote server. The Linux/WebKitGTK origin has not been captured on a native desktop; capture and add that exact literal value rather than adding `*` or `null`. Invalid origins remain `403`.
 - Long-lived WebSocket event streams are revalidated every 2 seconds. Rotation, revocation, or expiry closes an already-open socket; old HTTP tokens return `401`, new tokens return `200`, and unrelated clients are unaffected.
 - A dashboard disconnect is explicit: the configured remote target stays visible and the state becomes `Server disconnected` or `unauthorized`. There is no silent fallback to the embedded engine or another server.
 - Strict TLS was validated with a temporary local CA whose trust was removed after testing. Invalid hostnames and plaintext HTTP to the TLS port failed as required. No certificate-validation weakening or `--insecure` mode was used.
 - Full per-client data isolation inside the engine/task stores is not implemented. Client permissions gate API access; they do not create separate databases per client.
-- Real two-machine EliteBook TLS/network validation was BLOCKED because that machine was unavailable. See `docs/phase8.3-validation.md` for the complete evidence and status matrix.
+- Real two-machine (second laptop) TLS/network validation was BLOCKED because that machine was unavailable. See `docs/phase8.3-validation.md` for the complete evidence and status matrix.

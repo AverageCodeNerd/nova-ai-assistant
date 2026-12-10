@@ -1,6 +1,6 @@
 use nova_privacy::{
-    is_external_category, ConsentChoices, PrivacyManager, PrivacyStartupConfig, EXTERNAL_CATEGORIES,
-    EXTERNAL_IMPROVEMENT_SHARING, IMPROVEMENT_ANALYSIS, LOCAL_MEMORY,
+    is_external_category, ConsentChoices, PrivacyManager, PrivacyStartupConfig,
+    EXTERNAL_CATEGORIES, EXTERNAL_IMPROVEMENT_SHARING, IMPROVEMENT_ANALYSIS, LOCAL_MEMORY,
 };
 use std::path::PathBuf;
 
@@ -52,9 +52,15 @@ fn setup_records_independent_choices_and_external_defaults_off() {
         .collect();
     assert_eq!(
         enabled,
-        vec!["local_memory", "improvement_analysis", "external_bug_reports"]
+        vec![
+            "local_memory",
+            "improvement_analysis",
+            "external_bug_reports"
+        ]
     );
-    assert!(EXTERNAL_CATEGORIES.iter().all(|id| is_external_category(id)));
+    assert!(EXTERNAL_CATEGORIES
+        .iter()
+        .all(|id| is_external_category(id)));
 }
 
 #[test]
@@ -70,7 +76,9 @@ fn withdrawal_is_immediate_and_persisted() {
         })
         .expect("setup");
 
-    privacy.set(IMPROVEMENT_ANALYSIS, false).expect("withdraw one");
+    privacy
+        .set(IMPROVEMENT_ANALYSIS, false)
+        .expect("withdraw one");
     assert!(!privacy.can(IMPROVEMENT_ANALYSIS).expect("withdrawn"));
     assert!(privacy.can(LOCAL_MEMORY).expect("independent"));
 

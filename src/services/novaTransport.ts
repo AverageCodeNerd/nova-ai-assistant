@@ -95,6 +95,16 @@ async function invokeTransport(
   return invoke(command, args);
 }
 
+/** Whether the in-process engine started (desktop only). */
+export async function engineStartup(): Promise<unknown> {
+  return invokeTransport("nova_engine_startup", {});
+}
+
+/** Try to start the in-process engine again after a failed start. */
+export async function retryEngineStartup(): Promise<unknown> {
+  return invokeTransport("nova_retry_engine_startup", {});
+}
+
 async function embeddedRequest(
   method: string,
   path: string,

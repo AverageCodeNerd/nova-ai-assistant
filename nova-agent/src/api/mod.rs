@@ -11,15 +11,15 @@ pub mod notifications;
 pub mod privacy;
 pub mod scheduler;
 pub mod service;
+pub mod startup;
 pub mod status;
 pub mod tasks;
 
-use axum::Router;
-use std::sync::Arc;
-use tokio::sync::mpsc;
 use crate::models::ModelManager;
+use crate::restart::RestartController;
 use crate::service::ServiceManager;
 use crate::state::AgentRuntime;
+use axum::Router;
 use nova_automation::AutomationManager;
 use nova_events::EventManager;
 use nova_improvement::ImprovementManager;
@@ -29,6 +29,8 @@ use nova_notifications::NotificationManager;
 use nova_privacy::PrivacyManager;
 use nova_scheduler::SchedulerManager;
 use nova_tasks::TaskManager;
+use std::sync::Arc;
+use tokio::sync::mpsc;
 
 /// Shared application state passed to handlers.
 #[derive(Clone)]
@@ -52,7 +54,10 @@ pub struct AppState {
     pub intelligence: Arc<IntelligenceManager>,
     pub memory_auto_memory_baseline: bool,
     pub shutdown: mpsc::Sender<()>,
+    pub restart: RestartController,
     pub service: Arc<ServiceManager>,
+    /// Engine facts used by the desktop startup checklist.
+    pub startup: Arc<startup::StartupInfo>,
 }
 
 impl AppState {
@@ -73,6 +78,7 @@ impl AppState {
         intelligence: Arc<IntelligenceManager>,
         memory_auto_memory_baseline: bool,
         shutdown: mpsc::Sender<()>,
+        restart: RestartController,
         service: Arc<ServiceManager>,
     ) -> Self {
         Self {
@@ -93,8 +99,16 @@ impl AppState {
             intelligence,
             memory_auto_memory_baseline,
             shutdown,
+            restart,
             service,
+            startup: Arc::new(startup::StartupInfo::default()),
         }
+    }
+
+    /// Attach the facts the startup checklist reports on.
+    pub fn with_startup_info(mut self, info: startup::StartupInfo) -> Self {
+        self.startup = Arc::new(info);
+        self
     }
 }
 
@@ -105,24 +119,46 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health::health))
         .route("/v1/status", get(status::status))
+        .route("/v1/startup/checks", get(startup::checks))
         .route("/v1/events", get(events::events))
         .route("/v1/automation/status", get(automation::status))
-        .route("/v1/automation/mode", get(automation::get_mode).post(automation::set_mode))
-        .route("/v1/automation/capabilities", get(automation::get_capabilities).put(automation::set_capabilities))
-        .route("/v1/automation/capabilities/:name", post(automation::set_capability))
+        .route(
+            "/v1/automation/mode",
+            get(automation::get_mode).post(automation::set_mode),
+        )
+        .route(
+            "/v1/automation/capabilities",
+            get(automation::get_capabilities).put(automation::set_capabilities),
+        )
+        .route(
+            "/v1/automation/capabilities/:name",
+            post(automation::set_capability),
+        )
         .route("/v1/automation/pause", post(automation::pause))
         .route("/v1/automation/resume", post(automation::resume))
         .route("/v1/scheduler/status", get(scheduler::status))
-        .route("/v1/scheduler/schedules", get(scheduler::list_schedules).post(scheduler::create_schedule))
+        .route(
+            "/v1/scheduler/schedules",
+            get(scheduler::list_schedules).post(scheduler::create_schedule),
+        )
         .route(
             "/v1/scheduler/schedules/:id",
             get(scheduler::get_schedule)
                 .put(scheduler::update_schedule)
                 .delete(scheduler::delete_schedule),
         )
-        .route("/v1/scheduler/schedules/:id/enable", post(scheduler::enable_schedule))
-        .route("/v1/scheduler/schedules/:id/disable", post(scheduler::disable_schedule))
-        .route("/v1/scheduler/schedules/:id/run_now", post(scheduler::run_now))
+        .route(
+            "/v1/scheduler/schedules/:id/enable",
+            post(scheduler::enable_schedule),
+        )
+        .route(
+            "/v1/scheduler/schedules/:id/disable",
+            post(scheduler::disable_schedule),
+        )
+        .route(
+            "/v1/scheduler/schedules/:id/run_now",
+            post(scheduler::run_now),
+        )
         .route("/v1/scheduler/runs", get(scheduler::list_runs))
         .route("/v1/events/monitors/status", get(monitors::status))
         .route(
@@ -135,8 +171,14 @@ pub fn router(state: AppState) -> Router {
                 .put(monitors::update_rule)
                 .delete(monitors::delete_rule),
         )
-        .route("/v1/events/monitors/rules/:id/enable", post(monitors::enable_rule))
-        .route("/v1/events/monitors/rules/:id/disable", post(monitors::disable_rule))
+        .route(
+            "/v1/events/monitors/rules/:id/enable",
+            post(monitors::enable_rule),
+        )
+        .route(
+            "/v1/events/monitors/rules/:id/disable",
+            post(monitors::disable_rule),
+        )
         .route("/v1/events/monitors/scan", post(monitors::scan))
         .route("/v1/events/monitors/triggers", get(monitors::list_triggers))
         .route(
@@ -144,10 +186,16 @@ pub fn router(state: AppState) -> Router {
             get(notifications::list).post(notifications::create),
         )
         .route("/v1/notifications/status", get(notifications::status))
-        .route("/v1/notifications/read_all", post(notifications::mark_all_read))
+        .route(
+            "/v1/notifications/read_all",
+            post(notifications::mark_all_read),
+        )
         .route("/v1/notifications/clear", post(notifications::clear))
         .route("/v1/notifications/:id/read", post(notifications::mark_read))
-        .route("/v1/notifications/:id/dismiss", post(notifications::dismiss))
+        .route(
+            "/v1/notifications/:id/dismiss",
+            post(notifications::dismiss),
+        )
         .route("/v1/privacy/status", get(privacy::status))
         .route("/v1/privacy/setup", post(privacy::setup))
         .route("/v1/privacy/withdraw_all", post(privacy::withdraw_all))
@@ -160,30 +208,90 @@ pub fn router(state: AppState) -> Router {
             get(improvement::list_proposals).post(improvement::create_proposal),
         )
         .route("/v1/improvement/analyze", post(improvement::analyze))
-        .route("/v1/improvement/proposals/:id/review", post(improvement::review_proposal))
-        .route("/v1/improvement/proposals/:id/apply", post(improvement::apply_proposal))
-        .route("/v1/improvement/proposals/:id/rollback", post(improvement::rollback_proposal))
+        .route(
+            "/v1/improvement/proposals/:id/review",
+            post(improvement::review_proposal),
+        )
+        .route(
+            "/v1/improvement/proposals/:id/apply",
+            post(improvement::apply_proposal),
+        )
+        .route(
+            "/v1/improvement/proposals/:id/rollback",
+            post(improvement::rollback_proposal),
+        )
         .route("/v1/intelligence/status", get(intelligence::status))
-        .route("/v1/intelligence/settings", get(intelligence::get_settings).put(intelligence::update_settings))
-        .route("/v1/intelligence/decisions", get(intelligence::list_decisions).post(intelligence::create_decision))
-        .route("/v1/intelligence/decisions/:id", get(intelligence::get_decision))
-        .route("/v1/intelligence/decisions/:id/resolve", post(intelligence::resolve_decision))
+        .route(
+            "/v1/intelligence/settings",
+            get(intelligence::get_settings).put(intelligence::update_settings),
+        )
+        .route(
+            "/v1/intelligence/decisions",
+            get(intelligence::list_decisions).post(intelligence::create_decision),
+        )
+        .route(
+            "/v1/intelligence/decisions/:id",
+            get(intelligence::get_decision),
+        )
+        .route(
+            "/v1/intelligence/decisions/:id/resolve",
+            post(intelligence::resolve_decision),
+        )
         .route("/v1/intelligence/routing", get(intelligence::list_routes))
-        .route("/v1/intelligence/routing/preferences", get(intelligence::get_routing_preferences).put(intelligence::update_routing_preferences))
-        .route("/v1/intelligence/routing/select", post(intelligence::select_model))
-        .route("/v1/intelligence/context", post(intelligence::assemble_context))
-        .route("/v1/intelligence/agents", get(intelligence::list_delegations))
-        .route("/v1/intelligence/agents/:id", get(intelligence::get_delegation))
-        .route("/v1/intelligence/agents/delegate", post(intelligence::delegate))
-        .route("/v1/intelligence/agents/refresh", post(intelligence::refresh_delegations))
-        .route("/v1/intelligence/verification", get(intelligence::list_verifications))
-        .route("/v1/intelligence/verification/plan", post(intelligence::validate_plan))
-        .route("/v1/intelligence/verification/record", post(intelligence::record_verification))
-        .route("/v1/intelligence/experience", get(intelligence::list_experience))
-        .route("/v1/intelligence/experience/feedback", post(intelligence::record_feedback))
+        .route(
+            "/v1/intelligence/routing/preferences",
+            get(intelligence::get_routing_preferences)
+                .put(intelligence::update_routing_preferences),
+        )
+        .route(
+            "/v1/intelligence/routing/select",
+            post(intelligence::select_model),
+        )
+        .route(
+            "/v1/intelligence/context",
+            post(intelligence::assemble_context),
+        )
+        .route(
+            "/v1/intelligence/agents",
+            get(intelligence::list_delegations),
+        )
+        .route(
+            "/v1/intelligence/agents/:id",
+            get(intelligence::get_delegation),
+        )
+        .route(
+            "/v1/intelligence/agents/delegate",
+            post(intelligence::delegate),
+        )
+        .route(
+            "/v1/intelligence/agents/refresh",
+            post(intelligence::refresh_delegations),
+        )
+        .route(
+            "/v1/intelligence/verification",
+            get(intelligence::list_verifications),
+        )
+        .route(
+            "/v1/intelligence/verification/plan",
+            post(intelligence::validate_plan),
+        )
+        .route(
+            "/v1/intelligence/verification/record",
+            post(intelligence::record_verification),
+        )
+        .route(
+            "/v1/intelligence/experience",
+            get(intelligence::list_experience),
+        )
+        .route(
+            "/v1/intelligence/experience/feedback",
+            post(intelligence::record_feedback),
+        )
         .route("/v1/service/status", get(service::status))
         .route("/v1/service/install", post(service::install))
         .route("/v1/service/uninstall", post(service::uninstall))
+        .route("/v1/service/enable", post(service::enable))
+        .route("/v1/service/disable", post(service::disable))
         .route("/v1/service/start", post(service::start))
         .route("/v1/service/stop", post(service::stop))
         .route("/v1/service/restart", post(service::restart))
@@ -201,21 +309,39 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/memory/search", post(memory::search))
         .route("/v1/memory/pending", get(memory::pending_list))
         .route("/v1/memory/pending", post(memory::create_pending))
-        .route("/v1/memory/pending/:id/approve", post(memory::approve_pending))
-        .route("/v1/memory/pending/:id/reject", post(memory::reject_pending))
+        .route(
+            "/v1/memory/pending/:id/approve",
+            post(memory::approve_pending),
+        )
+        .route(
+            "/v1/memory/pending/:id/reject",
+            post(memory::reject_pending),
+        )
         .route("/v1/memory/reindex", post(memory::reindex))
         .route("/v1/memory/backup", post(memory::backup))
         .route("/v1/memory/backups", get(memory::list_backups))
-        .route("/v1/memory/backups/:name", axum::routing::delete(memory::delete_backup))
+        .route(
+            "/v1/memory/backups/:name",
+            axum::routing::delete(memory::delete_backup),
+        )
         .route("/v1/memory/restore", post(memory::restore_backup))
         .route("/v1/memory/config", get(memory::get_config))
-        .route("/v1/memory/config", axum::routing::put(memory::update_config))
+        .route(
+            "/v1/memory/config",
+            axum::routing::put(memory::update_config),
+        )
         .route("/v1/tasks", get(tasks::list).post(tasks::create))
         .route("/v1/tasks/approvals", get(tasks::pending_approvals))
         .route("/v1/tasks/approvals/:id/approve", post(tasks::approve))
         .route("/v1/tasks/approvals/:id/reject", post(tasks::reject))
-        .route("/v1/tasks/permissions", get(tasks::get_permissions).put(tasks::update_permissions))
-        .route("/v1/tasks/permissions/trusted", post(tasks::add_trusted_directory).delete(tasks::remove_trusted_directory))
+        .route(
+            "/v1/tasks/permissions",
+            get(tasks::get_permissions).put(tasks::update_permissions),
+        )
+        .route(
+            "/v1/tasks/permissions/trusted",
+            post(tasks::add_trusted_directory).delete(tasks::remove_trusted_directory),
+        )
         .route("/v1/tasks/tools", get(tasks::list_tools))
         .route("/v1/tasks/:id", get(tasks::get))
         .route("/v1/tasks/:id/plan", get(tasks::get_plan).post(tasks::plan))

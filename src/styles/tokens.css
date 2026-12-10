@@ -20,8 +20,8 @@
   --color-success-soft: rgba(143, 175, 136, 0.14);
 
   /* Typography */
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+  --font-sans: "Inter", "Segoe UI", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", "DejaVu Sans Mono", monospace;
 
   --fs-title: 24px;
   --fs-section: 15px;

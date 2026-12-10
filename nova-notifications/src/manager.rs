@@ -62,13 +62,8 @@ impl NotificationManager {
         if text.trim().is_empty() {
             return Ok(None);
         }
-        self.record(
-            title_for(kind),
-            text,
-            severity_for(kind),
-            kind,
-        )
-        .map(Some)
+        self.record(title_for(kind), text, severity_for(kind), kind)
+            .map(Some)
     }
 
     pub fn mark_read(&self, id: &str) -> Result<(), NotificationError> {

@@ -56,7 +56,10 @@ pub async fn runtime_health(State(state): State<ServerState>) -> Json<Value> {
 
 pub async fn runtime_ready(State(state): State<ServerState>) -> impl IntoResponse {
     let state_value = state.engine.runtime().state();
-    let ready = matches!(state_value, AgentState::Idle | AgentState::Busy | AgentState::Paused);
+    let ready = matches!(
+        state_value,
+        AgentState::Idle | AgentState::Busy | AgentState::Paused
+    );
     if ready {
         (StatusCode::OK, Json(json!({ "ready": true })))
     } else {
@@ -67,10 +70,7 @@ pub async fn runtime_ready(State(state): State<ServerState>) -> impl IntoRespons
     }
 }
 
-pub async fn runtime_dashboard(
-    State(state): State<ServerState>,
-    request: Request,
-) -> Json<Value> {
+pub async fn runtime_dashboard(State(state): State<ServerState>, request: Request) -> Json<Value> {
     let granted = request.extensions().get::<ClientPermissions>().cloned();
     let can = |name: &str| -> bool {
         granted
@@ -100,8 +100,18 @@ pub async fn runtime_dashboard(
     });
 
     if can("tasks") {
-        let tasks = state.engine.state().tasks.list_tasks(None).unwrap_or_default();
-        let pending = state.engine.state().tasks.pending_approvals().unwrap_or_default();
+        let tasks = state
+            .engine
+            .state()
+            .tasks
+            .list_tasks(None)
+            .unwrap_or_default();
+        let pending = state
+            .engine
+            .state()
+            .tasks
+            .pending_approvals()
+            .unwrap_or_default();
         result["tasks"] = json!({
             "total": tasks.len(),
             "active": tasks.iter().filter(|task| matches!(task.status.as_str(), "running" | "queued" | "awaiting_approval")).count(),
@@ -110,7 +120,8 @@ pub async fn runtime_dashboard(
     }
     if can("models") {
         let provider = state.engine.state().models.registry.status().await;
-        result["models"] = serde_json::to_value(provider).unwrap_or_else(|_| json!({ "available": false }));
+        result["models"] =
+            serde_json::to_value(provider).unwrap_or_else(|_| json!({ "available": false }));
     }
     if can("memory_read") {
         result["memory"] = json!({
@@ -120,7 +131,12 @@ pub async fn runtime_dashboard(
     if can("status") {
         let intelligence = state.engine.state().intelligence.status().await.ok();
         result["intelligence"] = serde_json::to_value(intelligence).unwrap_or_else(|_| Value::Null);
-        let notifications = state.engine.state().notifications.list(20).unwrap_or_default();
+        let notifications = state
+            .engine
+            .state()
+            .notifications
+            .list(20)
+            .unwrap_or_default();
         result["notifications"] = json!({ "recent": notifications.len() });
     }
     if can("config") {
@@ -132,7 +148,9 @@ pub async fn runtime_dashboard(
     Json(result)
 }
 
-pub async fn list_clients(State(state): State<ServerState>) -> Result<Json<Vec<ClientRecord>>, StatusCode> {
+pub async fn list_clients(
+    State(state): State<ServerState>,
+) -> Result<Json<Vec<ClientRecord>>, StatusCode> {
     state
         .clients
         .list()
@@ -148,13 +166,15 @@ pub async fn create_client(
 ) -> Result<Json<CreatedClient>, (StatusCode, String)> {
     if let Some(ttl) = payload.ttl_seconds {
         if ttl <= 0 {
-            return Err((StatusCode::BAD_REQUEST, "ttl_seconds must be positive".to_string()));
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "ttl_seconds must be positive".to_string(),
+            ));
         }
     }
     let permissions = ClientPermissions::from_names(&payload.permissions)
         .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-    ensure_grantable(&permissions, &caller)
-        .map_err(|error| (StatusCode::FORBIDDEN, error))?;
+    ensure_grantable(&permissions, &caller).map_err(|error| (StatusCode::FORBIDDEN, error))?;
     state
         .clients
         .create(&payload.name, &permissions, payload.ttl_seconds)
@@ -179,8 +199,7 @@ pub async fn update_client_permissions(
     Path(id): Path<String>,
     Json(permissions): Json<ClientPermissions>,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    ensure_grantable(&permissions, &caller)
-        .map_err(|error| (StatusCode::FORBIDDEN, error))?;
+    ensure_grantable(&permissions, &caller).map_err(|error| (StatusCode::FORBIDDEN, error))?;
     state
         .clients
         .set_permissions(&id, &permissions)

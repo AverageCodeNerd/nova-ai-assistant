@@ -44,19 +44,27 @@ type ApiResult<T> = Result<T, ApiError>;
 
 fn map_memory_error(error: MemoryError) -> ApiError {
     match error {
-        MemoryError::NotFound(id) => ApiError::new(StatusCode::NOT_FOUND, format!("not found: {id}")),
+        MemoryError::NotFound(id) => {
+            ApiError::new(StatusCode::NOT_FOUND, format!("not found: {id}"))
+        }
         MemoryError::Invalid(message) => ApiError::new(StatusCode::BAD_REQUEST, message),
         MemoryError::Conflict(message) => ApiError::new(StatusCode::CONFLICT, message),
-        MemoryError::Directory(message) => {
-            ApiError::new(StatusCode::SERVICE_UNAVAILABLE, format!("directory unavailable: {message}"))
-        }
-        MemoryError::Embedding(message) => {
-            ApiError::new(StatusCode::SERVICE_UNAVAILABLE, format!("embedding unavailable: {message}"))
-        }
-        MemoryError::Io(message) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("io error: {message}")),
-        MemoryError::Database(message) => {
-            ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("database error: {message}"))
-        }
+        MemoryError::Directory(message) => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("directory unavailable: {message}"),
+        ),
+        MemoryError::Embedding(message) => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("embedding unavailable: {message}"),
+        ),
+        MemoryError::Io(message) => ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("io error: {message}"),
+        ),
+        MemoryError::Database(message) => ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("database error: {message}"),
+        ),
     }
 }
 
@@ -271,7 +279,12 @@ pub async fn get(
     if !authorized(&state, &headers, query.token.as_deref()) {
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
-    state.memory.get_memory(&id).await.map(Json).map_err(map_memory_error)
+    state
+        .memory
+        .get_memory(&id)
+        .await
+        .map(Json)
+        .map_err(map_memory_error)
 }
 
 pub async fn create(
@@ -283,7 +296,12 @@ pub async fn create(
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
     let memory = body.memory.into_memory()?;
-    state.memory.create_memory(memory).await.map(Json).map_err(map_memory_error)
+    state
+        .memory
+        .create_memory(memory)
+        .await
+        .map(Json)
+        .map_err(map_memory_error)
 }
 
 pub async fn update(
@@ -297,7 +315,12 @@ pub async fn update(
     }
     let mut memory = body.memory.into_memory()?;
     memory.id = id;
-    state.memory.update_memory(memory).await.map(Json).map_err(map_memory_error)
+    state
+        .memory
+        .update_memory(memory)
+        .await
+        .map(Json)
+        .map_err(map_memory_error)
 }
 
 pub async fn delete(
@@ -309,7 +332,11 @@ pub async fn delete(
     if !authorized(&state, &headers, query.token.as_deref()) {
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
-    state.memory.delete_memory(&id).await.map_err(map_memory_error)?;
+    state
+        .memory
+        .delete_memory(&id)
+        .await
+        .map_err(map_memory_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -322,7 +349,10 @@ pub async fn search(
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
     if body.query.trim().is_empty() {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "query cannot be empty"));
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "query cannot be empty",
+        ));
     }
     let query = MemorySearchQuery {
         query: body.query,
@@ -331,7 +361,12 @@ pub async fn search(
         limit: body.limit,
         semantic: body.semantic.unwrap_or(true),
     };
-    state.memory.search(query).await.map(Json).map_err(map_memory_error)
+    state
+        .memory
+        .search(query)
+        .await
+        .map(Json)
+        .map_err(map_memory_error)
 }
 
 pub async fn create_pending(
@@ -359,7 +394,12 @@ pub async fn pending_list(
     if !authorized(&state, &headers, query.token.as_deref()) {
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
-    state.memory.list_pending().await.map(Json).map_err(map_memory_error)
+    state
+        .memory
+        .list_pending()
+        .await
+        .map(Json)
+        .map_err(map_memory_error)
 }
 
 pub async fn approve_pending(
@@ -389,7 +429,11 @@ pub async fn reject_pending(
     if !authorized(&state, &headers, body.token.as_deref()) {
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
-    state.memory.reject_pending(&id).await.map_err(map_memory_error)?;
+    state
+        .memory
+        .reject_pending(&id)
+        .await
+        .map_err(map_memory_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -425,7 +469,12 @@ pub async fn list_backups(
     if !authorized(&state, &headers, query.token.as_deref()) {
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
-    state.memory.list_backups().await.map(Json).map_err(map_memory_error)
+    state
+        .memory
+        .list_backups()
+        .await
+        .map(Json)
+        .map_err(map_memory_error)
 }
 
 pub async fn restore_backup(
@@ -437,7 +486,10 @@ pub async fn restore_backup(
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
     if body.path.trim().is_empty() {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "backup path cannot be empty"));
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "backup path cannot be empty",
+        ));
     }
     state
         .memory
@@ -456,7 +508,11 @@ pub async fn delete_backup(
     if !authorized(&state, &headers, query.token.as_deref()) {
         return Err(ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
-    state.memory.delete_backup(&name).await.map_err(map_memory_error)?;
+    state
+        .memory
+        .delete_backup(&name)
+        .await
+        .map_err(map_memory_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

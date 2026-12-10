@@ -28,11 +28,8 @@ impl NotificationStore {
                  ON notifications(created_at DESC);",
         )?;
         let max = retention.max(1);
-        let count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM notifications",
-            [],
-            |row| row.get(0),
-        )?;
+        let count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM notifications", [], |row| row.get(0))?;
         if count > max as i64 {
             conn.execute(
                 "DELETE FROM notifications WHERE id IN (
@@ -47,7 +44,10 @@ impl NotificationStore {
     }
 
     pub fn insert(&self, notification: &Notification) -> Result<(), NotificationError> {
-        let conn = self.conn.lock().map_err(|_| NotificationError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| NotificationError::LockPoisoned)?;
         let json = serde_json::to_string(notification)?;
         conn.execute(
             "INSERT OR REPLACE INTO notifications(id, severity, source_kind, read, created_at, notification_json)
@@ -65,7 +65,10 @@ impl NotificationStore {
     }
 
     pub fn list(&self, limit: i64) -> Result<Vec<Notification>, NotificationError> {
-        let conn = self.conn.lock().map_err(|_| NotificationError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| NotificationError::LockPoisoned)?;
         let limit = limit.clamp(1, 500);
         let mut stmt = conn.prepare(
             "SELECT notification_json FROM notifications ORDER BY created_at DESC LIMIT ?1",
@@ -79,8 +82,12 @@ impl NotificationStore {
     }
 
     pub fn status(&self) -> Result<(usize, usize), NotificationError> {
-        let conn = self.conn.lock().map_err(|_| NotificationError::LockPoisoned)?;
-        let total: i64 = conn.query_row("SELECT COUNT(*) FROM notifications", [], |row| row.get(0))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| NotificationError::LockPoisoned)?;
+        let total: i64 =
+            conn.query_row("SELECT COUNT(*) FROM notifications", [], |row| row.get(0))?;
         let unread: i64 = conn.query_row(
             "SELECT COUNT(*) FROM notifications WHERE read=0",
             [],
@@ -112,17 +119,26 @@ impl NotificationStore {
     }
 
     pub fn dismiss(&self, id: &str) -> Result<bool, NotificationError> {
-        let conn = self.conn.lock().map_err(|_| NotificationError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| NotificationError::LockPoisoned)?;
         Ok(conn.execute("DELETE FROM notifications WHERE id=?1", params![id])? > 0)
     }
 
     pub fn clear(&self) -> Result<usize, NotificationError> {
-        let conn = self.conn.lock().map_err(|_| NotificationError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| NotificationError::LockPoisoned)?;
         Ok(conn.execute("DELETE FROM notifications", [])?)
     }
 
     fn get(&self, id: &str) -> Result<Option<Notification>, NotificationError> {
-        let conn = self.conn.lock().map_err(|_| NotificationError::LockPoisoned)?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| NotificationError::LockPoisoned)?;
         let json: Option<String> = conn
             .query_row(
                 "SELECT notification_json FROM notifications WHERE id=?1",

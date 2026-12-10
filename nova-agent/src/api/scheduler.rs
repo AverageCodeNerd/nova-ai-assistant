@@ -3,9 +3,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
-use nova_scheduler::{
-    CreateScheduleRequest, SchedulerError, UpdateScheduleRequest,
-};
+use nova_scheduler::{CreateScheduleRequest, SchedulerError, UpdateScheduleRequest};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -74,12 +72,10 @@ fn map_error(error: SchedulerError) -> ApiError {
 }
 
 fn to_json<T: serde::Serialize>(value: T) -> Result<Json<Value>, ApiError> {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(|e| ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: e.to_string(),
-        })
+    serde_json::to_value(value).map(Json).map_err(|e| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: e.to_string(),
+    })
 }
 
 pub async fn status(
@@ -106,7 +102,10 @@ pub async fn create_schedule(
     Json(req): Json<CreateRequest>,
 ) -> Result<Json<Value>, ApiError> {
     require_auth(&state, &headers, None, req.token.as_deref())?;
-    let schedule = state.scheduler.create_schedule(req.schedule).map_err(map_error)?;
+    let schedule = state
+        .scheduler
+        .create_schedule(req.schedule)
+        .map_err(map_error)?;
     to_json(schedule)
 }
 

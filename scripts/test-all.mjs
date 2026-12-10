@@ -46,6 +46,9 @@ function runNpm(label, scriptName) {
   }
 }
 
+// `--rust-only` runs just the Cargo suites (used by `npm run test:rust`).
+const rustOnly = process.argv.includes("--rust-only");
+
 const manifests = findCargoManifests(root).sort((a, b) =>
   path.relative(root, a).localeCompare(path.relative(root, b)),
 );
@@ -54,6 +57,11 @@ console.log(`Found ${manifests.length} Cargo manifests.`);
 for (const manifest of manifests) {
   const relative = path.relative(root, manifest);
   run(`cargo test ${relative}`, "cargo", ["test", "--manifest-path", manifest]);
+}
+
+if (rustOnly) {
+  console.log(`\nAll ${manifests.length} Rust manifests passed.`);
+  process.exit(0);
 }
 
 runNpm("typecheck", "typecheck");

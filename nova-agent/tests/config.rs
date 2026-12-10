@@ -1,33 +1,44 @@
 use nova_agent::config::AgentConfig;
+use nova_platform::fs::{ensure_private_dir, write_private_file};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 fn temp_config(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "nova-config-{}-{}-{}.toml",
+    let dir = std::env::temp_dir().join(format!(
+        "nova-config-{}-{}-{}",
         std::process::id(),
         name,
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
-    ))
+    ));
+    ensure_private_dir(&dir).unwrap();
+    dir.join("nova-agent.toml")
+}
+
+fn cleanup(path: &PathBuf) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::remove_dir_all(parent);
+    }
 }
 
 #[test]
 fn validate_file_accepts_a_parseable_config() {
     let path = temp_config("valid");
-    std::fs::write(&path, "[server]\nport = 18768\n").unwrap();
+    write_private_file(&path, b"[server]\nport = 18768\n").unwrap();
     let result = AgentConfig::validate_file(&path);
-    let _ = std::fs::remove_file(&path);
+    cleanup(&path);
     assert!(result.is_ok());
 }
 
 #[test]
 fn validate_file_rejects_malformed_config() {
     let path = temp_config("invalid");
-    std::fs::write(&path, "not valid toml = [").unwrap();
+    write_private_file(&path, b"not valid toml = [").unwrap();
     let result = AgentConfig::validate_file(&path);
-    let _ = std::fs::remove_file(&path);
+    cleanup(&path);
     let error = result.expect_err("malformed config must fail");
     assert!(error.contains("invalid config"), "{error}");
 }
@@ -36,7 +47,21 @@ fn validate_file_rejects_malformed_config() {
 fn validate_file_rejects_missing_config() {
     let path = temp_config("missing");
     let result = AgentConfig::validate_file(&path);
+    cleanup(&path);
     assert!(result.is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn validate_file_rejects_insecure_existing_config() {
+    let path = temp_config("insecure");
+    std::fs::write(&path, "[server]\nport = 18768\n").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    let error = AgentConfig::validate_file(&path).expect_err("insecure config must fail");
+    cleanup(&path);
+    assert!(error.contains("0600"), "{error}");
+    assert!(error.contains("0644"), "{error}");
 }
 
 fn explicit_config() -> AgentConfig {

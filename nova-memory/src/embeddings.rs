@@ -1,4 +1,5 @@
 use crate::errors::MemoryError;
+use nova_platform::outbound::{validate_provider_base_url, NetworkError, OutboundPolicy};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -26,12 +27,21 @@ struct EmbedResponse {
 
 impl EmbeddingClient {
     pub fn new(base_url: Option<String>, model: Option<String>) -> Self {
-        let client = Client::builder().timeout(Duration::from_secs(120)).build().unwrap();
-        Self {
-            base_url: base_url.unwrap_or_else(|| "http://127.0.0.1:11434".to_string()),
+        Self::try_new(base_url, model).expect("invalid provider base URL or outbound client policy")
+    }
+
+    /// Validate the provider target and build a client under NOVA's shared
+    /// rustls policy. Local Ollama remains HTTP loopback; remote HTTPS only.
+    pub fn try_new(base_url: Option<String>, model: Option<String>) -> Result<Self, NetworkError> {
+        let base_url = validate_provider_base_url(base_url.as_deref())?;
+        let client = OutboundPolicy::default()
+            .with_request_timeout(Duration::from_secs(120))
+            .build_client()?;
+        Ok(Self {
+            base_url,
             model: model.unwrap_or_else(|| DEFAULT_MODEL.to_string()),
             client,
-        }
+        })
     }
 
     pub fn model_name(&self) -> &str {
@@ -48,7 +58,9 @@ impl EmbeddingClient {
                         return models.iter().any(|m| {
                             m.get("name")
                                 .and_then(|n| n.as_str())
-                                .map(|n| n == self.model || n.starts_with(&format!("{}:", self.model)))
+                                .map(|n| {
+                                    n == self.model || n.starts_with(&format!("{}:", self.model))
+                                })
                                 .unwrap_or(false)
                         });
                     }
@@ -61,18 +73,26 @@ impl EmbeddingClient {
 
     pub async fn embed(&self, text: &str) -> Result<Vec<f32>, MemoryError> {
         let url = format!("{}/api/embeddings", self.base_url);
-        let body = EmbedRequest { model: &self.model, prompt: text };
+        let body = EmbedRequest {
+            model: &self.model,
+            prompt: text,
+        };
         let resp = self
             .client
             .post(&url)
             .json(&body)
             .send()
             .await
-            .map_err(|e| MemoryError::Embedding(e.to_string()))?;
+            .map_err(|e| {
+                MemoryError::Embedding(NetworkError::from_reqwest(&e, &self.base_url).to_string())
+            })?;
         if !resp.status().is_success() {
             return Err(MemoryError::Embedding(format!("http {}", resp.status())));
         }
-        let er: EmbedResponse = resp.json().await.map_err(|e| MemoryError::Embedding(e.to_string()))?;
+        let er: EmbedResponse = resp
+            .json()
+            .await
+            .map_err(|_| MemoryError::Embedding(NetworkError::Body.to_string()))?;
         if er.embedding.is_empty() {
             return Err(MemoryError::Embedding("empty embedding".into()));
         }

@@ -1,6 +1,6 @@
 use nova_automation::{
-    AutomationEvent, AutomationEventSink, AutomationManager, AutomationStartupConfig,
-    Capabilities, OperatingMode,
+    AutomationEvent, AutomationEventSink, AutomationManager, AutomationStartupConfig, Capabilities,
+    OperatingMode,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,7 +30,10 @@ impl AutomationEventSink for RecordingSink {
     }
 }
 
-fn manager(db: &PathBuf, defaults: AutomationStartupConfig) -> (AutomationManager, Arc<RecordingSink>) {
+fn manager(
+    db: &PathBuf,
+    defaults: AutomationStartupConfig,
+) -> (AutomationManager, Arc<RecordingSink>) {
     let sink = Arc::new(RecordingSink::default());
     let manager = AutomationManager::new(db, defaults, sink.clone()).unwrap();
     (manager, sink)
@@ -51,7 +54,9 @@ fn defaults_are_local_and_automation_is_off() {
     assert!(!status.capabilities.automatic_workflow_execution);
     assert!(!status.capabilities.improvement_analysis);
     assert!(status.capabilities.notifications);
-    assert!(status.active_components.contains(&"notifications".to_string()));
+    assert!(status
+        .active_components
+        .contains(&"notifications".to_string()));
 }
 
 #[test]
@@ -96,8 +101,15 @@ fn capability_independence_respects_mode_gates() {
     assert!(status.effective_capabilities.scheduled_tasks);
     assert!(!status.effective_capabilities.autonomous_suggestions);
 
-    manager.set_capability("autonomous_suggestions", true).unwrap();
-    assert!(manager.status().effective_capabilities.autonomous_suggestions);
+    manager
+        .set_capability("autonomous_suggestions", true)
+        .unwrap();
+    assert!(
+        manager
+            .status()
+            .effective_capabilities
+            .autonomous_suggestions
+    );
 
     manager.set_mode(OperatingMode::OnDemand).unwrap();
     assert!(!manager.status().effective_capabilities.scheduled_tasks);
@@ -109,7 +121,9 @@ fn pause_and_resume_preserve_persistent_settings() {
     let db = temp_db();
     let (manager, sink) = manager(&db, AutomationStartupConfig::default());
     manager.set_mode(OperatingMode::Autonomous).unwrap();
-    manager.set_capability("background_operation", true).unwrap();
+    manager
+        .set_capability("background_operation", true)
+        .unwrap();
 
     manager.pause_all().unwrap();
     assert!(manager.is_paused());

@@ -41,10 +41,7 @@ impl DecisionKind {
     pub fn is_outstanding(self) -> bool {
         matches!(
             self,
-            Self::NeedsUserChoice
-                | Self::NeedsInformation
-                | Self::Unknown
-                | Self::Blocked
+            Self::NeedsUserChoice | Self::NeedsInformation | Self::Unknown | Self::Blocked
         )
     }
 }
@@ -896,7 +893,8 @@ impl IntelligenceStartupConfig {
             .min(config.context_budget_tokens.saturating_sub(1_024));
         config.max_concurrent_agents = config.max_concurrent_agents.clamp(1, 16);
         config.max_delegation_depth = config.max_delegation_depth.clamp(0, 5);
-        config.max_delegation_duration_ms = config.max_delegation_duration_ms.clamp(1_000, 3_600_000);
+        config.max_delegation_duration_ms =
+            config.max_delegation_duration_ms.clamp(1_000, 3_600_000);
         config.max_model_calls_per_task = config.max_model_calls_per_task.clamp(1, 100);
         config.verification_retry_limit = config.verification_retry_limit.clamp(0, 10);
         config.verification_timeout_ms = config.verification_timeout_ms.clamp(1_000, 600_000);

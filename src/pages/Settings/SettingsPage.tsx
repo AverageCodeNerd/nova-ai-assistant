@@ -20,6 +20,7 @@ import {
   type OllamaStatus,
 } from "@/services/agentService";
 import { selectDefaultModel } from "@/services/modelSelection";
+import { DesktopIntegrationError } from "@/services/desktopIntegration";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -142,8 +143,18 @@ export function SettingsPage() {
   };
 
   const browseMemoryDir = async () => {
-    const picked = await pickMemoryDirectory();
-    if (picked) setMemoryDir(picked);
+    try {
+      const picked = await pickMemoryDirectory();
+      if (picked) setMemoryDir(picked);
+    } catch (error) {
+      if (error instanceof DesktopIntegrationError) {
+        setMemoryError(`${error.kind}: ${error.message}`);
+      } else {
+        setMemoryError(
+          error instanceof Error ? error.message : "The native folder picker failed.",
+        );
+      }
+    }
   };
 
   const saveMemory = async () => {

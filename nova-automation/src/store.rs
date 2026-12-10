@@ -72,7 +72,8 @@ impl AutomationStore {
             .conn
             .lock()
             .map_err(|_| AutomationError::LockPoisoned)?;
-        let mut stmt = conn.prepare("SELECT value FROM automation_meta WHERE key = 'schema_version'")?;
+        let mut stmt =
+            conn.prepare("SELECT value FROM automation_meta WHERE key = 'schema_version'")?;
         let mut rows = stmt.query([])?;
         if let Some(row) = rows.next()? {
             Ok(row.get(0)?)

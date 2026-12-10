@@ -5,10 +5,21 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Recurrence {
-    OneTime { run_at: DateTime<Utc> },
-    Delayed { delay_ms: i64 },
-    Interval { interval_seconds: i64, start_at: Option<DateTime<Utc>> },
-    Daily { hour: u8, minute: u8, start_at: Option<DateTime<Utc>> },
+    OneTime {
+        run_at: DateTime<Utc>,
+    },
+    Delayed {
+        delay_ms: i64,
+    },
+    Interval {
+        interval_seconds: i64,
+        start_at: Option<DateTime<Utc>>,
+    },
+    Daily {
+        hour: u8,
+        minute: u8,
+        start_at: Option<DateTime<Utc>>,
+    },
 }
 
 impl Recurrence {
@@ -35,16 +46,12 @@ impl Recurrence {
     }
 
     /// First occurrence strictly after `previous`, without applying a cutoff.
-    pub fn next_after_any(
-        &self,
-        previous: DateTime<Utc>,
-        timezone: &str,
-    ) -> Option<DateTime<Utc>> {
+    pub fn next_after_any(&self, previous: DateTime<Utc>, timezone: &str) -> Option<DateTime<Utc>> {
         match self {
             Self::OneTime { .. } | Self::Delayed { .. } => None,
-            Self::Interval { interval_seconds, .. } => {
-                Some(previous + Duration::seconds((*interval_seconds).max(1)))
-            }
+            Self::Interval {
+                interval_seconds, ..
+            } => Some(previous + Duration::seconds((*interval_seconds).max(1))),
             Self::Daily { hour, minute, .. } => {
                 next_daily_occurrence(previous, timezone, *hour, *minute)
             }
@@ -103,7 +110,9 @@ impl Schedule {
             return Err(format!("unknown timezone: {}", self.timezone));
         }
         match &self.recurrence {
-            Recurrence::Interval { interval_seconds, .. } => {
+            Recurrence::Interval {
+                interval_seconds, ..
+            } => {
                 if *interval_seconds < 1 {
                     return Err("interval_seconds must be at least 1".to_string());
                 }
@@ -208,7 +217,9 @@ pub fn next_daily_occurrence(
 ) -> Option<DateTime<Utc>> {
     let tz: Tz = timezone.parse().ok()?;
     let local = after.with_timezone(&tz);
-    let candidate = local.date_naive().and_hms_opt(hour as u32, minute as u32, 0)?;
+    let candidate = local
+        .date_naive()
+        .and_hms_opt(hour as u32, minute as u32, 0)?;
     let candidate = tz
         .from_local_datetime(&candidate)
         .single()

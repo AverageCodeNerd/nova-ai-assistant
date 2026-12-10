@@ -1,5 +1,9 @@
 use crate::errors::TaskError;
-use crate::paths::{authorize_path, hash_action, normalize_trusted_dir, path_strings};
+#[cfg(unix)]
+use crate::paths::path_identities;
+use crate::paths::{
+    authorize_path, hash_action, normalize_trusted_dir, normalize_trusted_dir_path, path_strings,
+};
 use crate::store::TaskStore;
 use crate::types::{
     now_seconds, ActionRequest, Permission, PermissionDecision, PermissionSettings,
@@ -38,7 +42,7 @@ impl PermissionManager {
         if trusted.is_empty() {
             for dir in initial_directories {
                 if dir.is_dir() {
-                    if let Ok(canonical) = normalize_trusted_dir(&dir.to_string_lossy()) {
+                    if let Ok(canonical) = normalize_trusted_dir_path(&dir) {
                         if !trusted.contains(&canonical) {
                             trusted.push(canonical);
                         }
@@ -146,9 +150,7 @@ impl PermissionManager {
         let hash = action_hash(tool, input, required_permissions, &affected);
         let mut approved_action = false;
         if decision == PermissionDecision::RequireApproval
-            && self
-                .store
-                .approved_action_exists(task_id, step_id, &hash)?
+            && self.store.approved_action_exists(task_id, step_id, &hash)?
         {
             decision = PermissionDecision::Allow;
             approved_action = true;
@@ -210,7 +212,14 @@ pub fn validate_program(program: &str) -> Result<(), TaskError> {
     }
     let mut components = path.components();
     let name = match (components.next(), components.next()) {
-        (Some(Component::Normal(name)), None) => name.to_string_lossy().to_string(),
+        (Some(Component::Normal(name)), None) => match name.to_str() {
+            Some(name) => name.to_string(),
+            None => {
+                return Err(TaskError::PermissionDenied(format!(
+                    "program name is not valid UTF-8: {program}"
+                )))
+            }
+        },
         _ => {
             return Err(TaskError::PermissionDenied(format!(
                 "program must be a bare allowlisted name or an absolute trusted path: {program}"
@@ -237,11 +246,23 @@ pub fn action_hash(
         .map(|p| p.as_str())
         .collect::<Vec<_>>()
         .join(",");
+    // Windows keeps the historic hash shape so existing approvals remain
+    // valid. Unix length-prefixes each byte-preserving identity so distinct
+    // non-UTF-8 names, comma-containing names and \x1f-containing names cannot
+    // collide through delimiter joining.
+    #[cfg(unix)]
+    let path_text = path_identities(affected)
+        .iter()
+        .map(|identity| format!("{}:{identity}", identity.len()))
+        .collect::<Vec<_>>()
+        .join("\u{1f}");
+    #[cfg(not(unix))]
+    let path_text = path_strings(affected).join(",");
     hash_action(&[
         tool,
         &serde_json::to_string(input).unwrap_or_default(),
         &permission_text,
-        &path_strings(affected).join(","),
+        &path_text,
     ])
 }
 
@@ -252,8 +273,8 @@ fn affected_paths(
 ) -> Result<Vec<PathBuf>, TaskError> {
     let mut paths = Vec::new();
     let string_fields: &[&str] = match tool {
-        "fs.list_directory" | "fs.read_file" | "fs.search_files" | "fs.stat"
-        | "fs.create_file" | "fs.edit_file" | "fs.delete_file" => &["path"],
+        "fs.list_directory" | "fs.read_file" | "fs.search_files" | "fs.stat" | "fs.create_file"
+        | "fs.edit_file" | "fs.delete_file" => &["path"],
         "fs.move_file" => &["from", "to"],
         "project.inspect" | "project.git_status" | "project.summarize" => &["path"],
         "command.execute" => &["cwd"],
@@ -282,7 +303,8 @@ fn affected_paths(
                     .any(|c| matches!(c, std::path::Component::ParentDir))
                 {
                     return Err(TaskError::PermissionDenied(
-                        "command arguments must not traverse outside trusted directories".to_string(),
+                        "command arguments must not traverse outside trusted directories"
+                            .to_string(),
                     ));
                 }
             }

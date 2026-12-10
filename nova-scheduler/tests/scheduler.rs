@@ -2,17 +2,14 @@ use async_trait::async_trait;
 use chrono::{Duration, Utc};
 use nova_scheduler::{
     AlwaysOpenGate, CreateScheduleRequest, MissedRunPolicy, Recurrence, RunStatus, ScheduleGate,
-    ScheduleRun, SchedulerConfig, SchedulerManager, ScheduledLaunchRequest, TaskLauncher,
+    ScheduleRun, ScheduledLaunchRequest, SchedulerConfig, SchedulerManager, TaskLauncher,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn temp_dir(label: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "nova-scheduler-{label}-{}",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("nova-scheduler-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).expect("temp dir");
     path
@@ -160,10 +157,19 @@ async fn missed_run_policy_run_once_launches_one_run() {
     assert_eq!(launcher.requests.lock().expect("requests").len(), 1);
     let stored = manager.get_schedule(&schedule.id).expect("stored");
     assert_eq!(stored.run_count, 1);
-    assert!(stored.next_run_at.map(|at| at > Utc::now()).unwrap_or(false));
+    assert!(stored
+        .next_run_at
+        .map(|at| at > Utc::now())
+        .unwrap_or(false));
 
     let history = manager.list_runs(Some(&schedule.id), 20).expect("history");
-    assert_eq!(history.iter().filter(|r| r.status == RunStatus::Missed).count(), 2);
+    assert_eq!(
+        history
+            .iter()
+            .filter(|r| r.status == RunStatus::Missed)
+            .count(),
+        2
+    );
 }
 
 #[tokio::test]
@@ -195,7 +201,13 @@ async fn missed_run_policy_skip_never_launches() {
     assert!(runs.is_empty());
     assert!(launcher.requests.lock().expect("requests").is_empty());
     let history = manager.list_runs(Some(&schedule.id), 20).expect("history");
-    assert_eq!(history.iter().filter(|r| r.status == RunStatus::Missed).count(), 3);
+    assert_eq!(
+        history
+            .iter()
+            .filter(|r| r.status == RunStatus::Missed)
+            .count(),
+        3
+    );
 }
 
 #[tokio::test]
@@ -389,7 +401,10 @@ async fn launch_request_preserves_explicit_task_settings() {
     manager.run_due().await.expect("run_due");
     let requests = launcher.requests.lock().expect("requests");
     assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].objective, "Review the local project state and summarize changes");
+    assert_eq!(
+        requests[0].objective,
+        "Review the local project state and summarize changes"
+    );
     assert_eq!(requests[0].model.as_deref(), Some("local-model"));
     assert_eq!(requests[0].project_id.as_deref(), Some("project-a"));
     assert!(!requests[0].auto_start);

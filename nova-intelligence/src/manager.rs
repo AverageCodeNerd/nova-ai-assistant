@@ -72,7 +72,10 @@ impl IntelligenceManager {
         let persisted: Option<IntelligenceStartupConfig> = store.setting("config")?;
         let config = persisted.unwrap_or(config).validated();
         store.set_setting("config", &config)?;
-        if store.setting::<RoutingPreferences>("routing_preferences")?.is_none() {
+        if store
+            .setting::<RoutingPreferences>("routing_preferences")?
+            .is_none()
+        {
             store.set_setting(
                 "routing_preferences",
                 &RoutingPreferences {
@@ -161,7 +164,8 @@ impl IntelligenceManager {
     }
 
     fn emit(&self, kind: &str, message: &str, payload: Value) {
-        self.events.emit(IntelligenceEvent::new(kind, message, payload));
+        self.events
+            .emit(IntelligenceEvent::new(kind, message, payload));
     }
 
     // ----- Decisions -----
@@ -312,8 +316,14 @@ impl IntelligenceManager {
                 request.status.as_str()
             )));
         }
-        let choice_id = input.choice_id.as_deref().filter(|value| !value.trim().is_empty());
-        let free_text = input.free_text.as_deref().filter(|value| !value.trim().is_empty());
+        let choice_id = input
+            .choice_id
+            .as_deref()
+            .filter(|value| !value.trim().is_empty());
+        let free_text = input
+            .free_text
+            .as_deref()
+            .filter(|value| !value.trim().is_empty());
         if choice_id.is_none() && free_text.is_none() {
             return Err(IntelligenceError::Invalid(
                 "select an option or provide a free-text answer".into(),
@@ -366,7 +376,8 @@ impl IntelligenceManager {
         &self,
         preferences: RoutingPreferences,
     ) -> Result<RoutingPreferences, IntelligenceError> {
-        self.store.set_setting("routing_preferences", &preferences)?;
+        self.store
+            .set_setting("routing_preferences", &preferences)?;
         {
             let mut config = self
                 .config
@@ -404,11 +415,8 @@ impl IntelligenceManager {
             available_memory_mb,
             config.routing_enabled,
         );
-        self.store.save_route(
-            &selected.id,
-            &selected.created_at.to_rfc3339(),
-            &selected,
-        )?;
+        self.store
+            .save_route(&selected.id, &selected.created_at.to_rfc3339(), &selected)?;
         self.emit(
             "intelligence.model_routed",
             &format!(
@@ -442,11 +450,8 @@ impl IntelligenceManager {
             .min(config.context_budget_tokens)
             .max(256);
         let assembly = assemble(&bounded);
-        self.store.save_context(
-            &assembly.id,
-            &assembly.created_at.to_rfc3339(),
-            &assembly,
-        )?;
+        self.store
+            .save_context(&assembly.id, &assembly.created_at.to_rfc3339(), &assembly)?;
         self.emit(
             "intelligence.context_assembled",
             "Task context assembled",
@@ -537,7 +542,10 @@ impl IntelligenceManager {
     }
 
     fn delegated_depth(&self, id: &str) -> Result<Option<u32>, IntelligenceError> {
-        Ok(self.store.delegation::<Delegation>(id)?.map(|item| item.depth))
+        Ok(self
+            .store
+            .delegation::<Delegation>(id)?
+            .map(|item| item.depth))
     }
 
     pub async fn delegate(
@@ -573,7 +581,9 @@ impl IntelligenceManager {
             Some(id) => self.delegated_depth(id)?,
             None => None,
         };
-        let depth = parent_depth.map(|value| value.saturating_add(1)).unwrap_or(0);
+        let depth = parent_depth
+            .map(|value| value.saturating_add(1))
+            .unwrap_or(0);
         if depth > config.max_delegation_depth {
             return Err(IntelligenceError::Limit(format!(
                 "delegation depth {depth} exceeds the configured maximum {}",
@@ -647,7 +657,9 @@ impl IntelligenceManager {
         let launcher = self
             .launcher
             .as_ref()
-            .ok_or_else(|| IntelligenceError::InvalidState("delegation launcher is not configured".into()))?
+            .ok_or_else(|| {
+                IntelligenceError::InvalidState("delegation launcher is not configured".into())
+            })?
             .clone();
         let launch = LaunchRequest {
             delegation_id: delegation.id.clone(),
@@ -758,7 +770,11 @@ impl IntelligenceManager {
             )?;
             self.emit(
                 "delegation.updated",
-                &format!("Sub-agent {} {}", delegation.role, delegation.status.as_str()),
+                &format!(
+                    "Sub-agent {} {}",
+                    delegation.role,
+                    delegation.status.as_str()
+                ),
                 json!({
                     "id": delegation.id,
                     "role": delegation.role,

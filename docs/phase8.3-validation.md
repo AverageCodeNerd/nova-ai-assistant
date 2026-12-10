@@ -2,9 +2,9 @@
 
 Scope: dashboard/remote-server validation, multi-client reliability, server-side task execution, provider configurations, and targeted bug fixes. Phase 8.3 did **not** add a redesign, distributed inference, or unrelated AI features. The full Phase 8.2 suite was not repeated; the affected areas and the final regression suite were rerun.
 
-The EliteBook was not available during this phase. All validation was performed on this Windows machine using an isolated simulated remote server at `192.168.1.4:18765` with a temporary, strictly validated CA/certificate. No real two-machine result is claimed.
+The second laptop was not available during this phase. All validation was performed on this Windows machine using an isolated simulated remote server at `192.0.2.4:18765` with a temporary, strictly validated CA/certificate. No real two-machine result is claimed.
 
-All test configuration, data, tokens, scripts, and evidence were kept under `C:\Users\edvin\AppData\Local\Temp\nova-phase8.3`. No service, firewall, router, port-forwarding, UPnP, or unrelated network setting was changed. No production credential was introduced.
+All test configuration, data, tokens, scripts, and evidence were kept under `C:\Users\<user>\AppData\Local\Temp\nova-phase8.3`. No service, firewall, router, port-forwarding, UPnP, or unrelated network setting was changed. No production credential was introduced.
 
 ## Final artifacts
 
@@ -32,7 +32,7 @@ Both release binaries were rebuilt because Phase 8.3 required code changes. `npm
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Architecture review and targeted fixes | PASS | Three reviews covered dashboard identity/fallback, server transport/permission boundaries, and provider topology. Fixes are listed below and verified by the release build, unit tests, API/CDP probes, and report evidence. No redesign was performed. |
-| Temporary TLS trust | PASS | Generated a temporary CA (`421159BF088EF6D1A688AF4D9AB600B56A418743`) and server certificate (`308F1F4103BEB0E936E81C38453D3AAF49AEF905`, SANs: `localhost`, `nova.local.test`, `127.0.0.1`, `192.168.1.4`). CA was installed only in `CurrentUser\Root`; server cert in `CurrentUser\My`. `--insecure` and certificate-validation disabling were never used. `curl --ssl-no-revoke` was needed only because Schannel could not check revocation for the temporary CA; chain and hostname validation remained strict. |
+| Temporary TLS trust | PASS | Generated a temporary CA (`421159BF088EF6D1A688AF4D9AB600B56A418743`) and server certificate (`308F1F4103BEB0E936E81C38453D3AAF49AEF905`, SANs: `localhost`, `nova.local.test`, `127.0.0.1`, `192.0.2.4`). CA was installed only in `CurrentUser\Root`; server cert in `CurrentUser\My`. `--insecure` and certificate-validation disabling were never used. `curl --ssl-no-revoke` was needed only because Schannel could not check revocation for the temporary CA; chain and hostname validation remained strict. |
 | TLS transport | PASS | Valid host: `200`. Wrong hostname: curl exit `60`. Plaintext HTTP against the TLS port: curl exit `1`. Non-loopback bind without TLS/allowlist is rejected by config validation. Relative cert/key paths resolve from the config directory, and cert/key pairing is validated. |
 | Auth and credential placement | PASS | Missing/invalid/expired credentials: `401`. Token in URL or JSON body: `400`. No credential appeared in URLs, logs, or error messages. Server logs contained zero token/Bearer matches across all evidence logs. |
 | Host/origin controls | PASS | Exact host/port allowlist enforced for HTTP/1.1 `Host` and HTTP/2 `:authority`. Unexpected Host: `400`; unexpected Origin: `403`; allowed preflight: `204`. `http://tauri.localhost` was added explicitly for WebView2 origin checks; validation was not weakened. |
@@ -47,9 +47,9 @@ Both release binaries were rebuilt because Phase 8.3 required code changes. `npm
 | Provider configuration B | PASS | Ollama stopped: server `/health` `200`, `/v1/models/status` `200 available:false`, `/v1/models` `502`, `/v1/chat` `503`, `/v1/tasks` `503`. Failure was explicit and local; no fallback provider was used. |
 | Provider configuration C | PASS | Ollama restored: status `200`, unknown model chat `404`, known model chat `200`; no new model was pulled or downloaded. Inference remained bound to `http://127.0.0.1:11434` on the server host. |
 | No distributed inference or silent redirection | PASS | Code review confirmed `ModelManager::new(None)` in `nova-agent/src/engine.rs` with default local Ollama base URL. No remote inference node, cloud fallback, or hidden routing was added. |
-| Dashboard authenticated remote identity | PASS | Final release desktop with admin token showed top bar `Server IDLE`, target `https://192.168.1.4:18765`, `Connection target: https://192.168.1.4:18765 · authenticated`, badge `IDLE`, and client-management controls. |
+| Dashboard authenticated remote identity | PASS | Final release desktop with admin token showed top bar `Server IDLE`, target `https://192.0.2.4:18765`, `Connection target: https://192.0.2.4:18765 · authenticated`, badge `IDLE`, and client-management controls. |
 | Dashboard least-privilege behavior | PASS | Dashboard token showed `Server IDLE` and authenticated target, hid client records, and hid client-management controls. Invalid token showed `Server disconnected`, `unauthorized`, and `Credential rejected (HTTP 401): invalid credential`. |
-| Dashboard disconnected vs idle and reconnect | PASS | With the server stopped, the dashboard showed `Server disconnected` while keeping the remote target `https://192.168.1.4:18765`. After restart, it recovered to `Server IDLE`. No silent fallback to local/embedded or another server was observed. |
+| Dashboard disconnected vs idle and reconnect | PASS | With the server stopped, the dashboard showed `Server disconnected` while keeping the remote target `https://192.0.2.4:18765`. After restart, it recovered to `Server IDLE`. No silent fallback to local/embedded or another server was observed. |
 | Dashboard credential persistence and URL hygiene | PASS | WebView2 `localStorage`, `sessionStorage`, and cookie counts were all `0` for admin, least-privilege, and invalid states. CDP captured 43 Authorization-header requests and no credential in any request URL. |
 | Forbidden changes | PASS | No cloud fallback, hidden telemetry, automatic persistent service, firewall/router/port-forwarding/UPnP change, or real production credential was introduced. No public internet exposure was created. |
 
@@ -61,15 +61,15 @@ Both release binaries were rebuilt because Phase 8.3 required code changes. `npm
 4. **Remote event stream cleanup/reconnect hazards.** Frontend changes added shared WebSocket subscription, `restartEvents()`/`suspendEvents()`, async-cleanup race protection, reconnect refresh signals, and bounded reconnect backoff. Duplicate subscriptions and endless retry loops were removed.
 5. **Strict remote URL validation.** `src/services/connectionValidation.ts` rejects plaintext HTTP for non-loopback, credentials in URLs, paths/queries/fragments, and malformed schemes.
 6. **Server/engine boundary fixes.** TLS cert/key pairing, IPv6/`localhost` bind handling, non-loopback allowlist requirement, task config route permissions, unknown client delete errors, `is_credential_current()`, `EventAuthGuard` revalidation every 2 seconds, client-management grant restriction, strict CLI `--ttl`/`--permissions`, and isolated absolute data directories from `nova-server init`.
-7. **Legacy engine token path.** `nova-server` now writes `engine.token` beside the server config instead of `C:\Users\edvin\.nova\agent.token`; the server release binary was rebuilt after this fix.
+7. **Legacy engine token path.** `nova-server` now writes `engine.token` beside the server config instead of `C:\Users\<user>\.nova\agent.token`; the server release binary was rebuilt after this fix.
 8. **Remote task error text.** The dashboard now reports a remote-server-specific task error instead of implying the local engine failed.
 
 Transient harness issues during validation (stale rotated test credentials in `tokens.json`, a probe expecting `200` from the cancel endpoint which correctly returns `204`, and Node's built-in WebSocket lacking a custom CA option) were corrected in the local probe scripts. They were not product failures.
 
 ## Blocked
 
-- **Real two-machine EliteBook validation — BLOCKED.** The EliteBook was not available, so no actual second-machine TLS hostname, LAN path, dashboard-to-remote-server flow, or cross-host persistence test was possible. All remote results above are simulated on one machine.
-- **Actual EliteBook-issued certificate/hostname validation — BLOCKED.** Only a temporary local CA/certificate was validated under strict trust.
+- **Real two-machine (second laptop) validation — BLOCKED.** The second laptop was not available, so no actual second-machine TLS hostname, LAN path, dashboard-to-remote-server flow, or cross-host persistence test was possible. All remote results above are simulated on one machine.
+- **Actual second-laptop-issued certificate/hostname validation — BLOCKED.** Only a temporary local CA/certificate was validated under strict trust.
 
 ## Not tested
 
@@ -80,7 +80,7 @@ Transient harness issues during validation (stale rotated test credentials in `t
 
 ## Evidence
 
-Primary evidence under `C:\Users\edvin\AppData\Local\Temp\nova-phase8.3`:
+Primary evidence under `C:\Users\<user>\AppData\Local\Temp\nova-phase8.3`:
 
 - `evidence\api-probes.json` — 41/41 API/TLS/auth/permission/concurrency probes.
 - `evidence\ws-probes.json` — 9/9 WebSocket auth/event/rotation/revocation probes.
@@ -98,7 +98,7 @@ Primary evidence under `C:\Users\edvin\AppData\Local\Temp\nova-phase8.3`:
 
 - **PASS**: build verification, targeted reliability/security fixes, simulated remote TLS transport, auth/token placement, host/origin controls, permission isolation, concurrent requests, credential rotation/revocation/expiry, WebSocket auth/events/streams/interruption/cleanup, server-side task execution, approval gating, no duplicate execution, server-host persistence, provider configurations A/B/C, dashboard identity/least privilege/reconnect, and forbidden-change checks.
 - **FAIL**: none unresolved.
-- **BLOCKED**: real two-machine EliteBook validation; real EliteBook certificate/hostname validation.
+- **BLOCKED**: real two-machine (second laptop) validation; real second-laptop certificate/hostname validation.
 - **NOT TESTED**: long-duration soak, visual pixel appearance, service/firewall/router/UPnP/public exposure, and distributed/cloud inference.
 
 All Phase 8.3 test listeners and the temporary CA/certificate trust were removed after evidence capture. The unrelated debug process PID `20792` (`nova-agent.exe`, port `18766`) was left running. Phase 8.4 was not started.

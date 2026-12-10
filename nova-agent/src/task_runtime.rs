@@ -2,20 +2,22 @@ use crate::events::{AgentEvent, EventSender};
 use crate::models::ModelManager;
 use crate::state::{AgentRuntime, AgentState};
 use async_trait::async_trait;
-use nova_intelligence::{
-    DelegationLauncher, DelegationTaskStatus, IntelligenceEvent, IntelligenceEventSink,
-    LaunchRequest,
+use nova_automation::{
+    AutomationComponent, AutomationEvent, AutomationEventSink, AutomationManager,
 };
-use nova_automation::{AutomationComponent, AutomationEvent, AutomationEventSink, AutomationManager};
 use nova_events::{
     MonitorEvent, MonitorEventSink, MonitorGate, MonitorKind, MonitoredLaunchRequest,
     MonitoredTaskLauncher, TaskActivityProbe,
 };
 use nova_improvement::ImprovementManager;
+use nova_intelligence::{
+    DelegationLauncher, DelegationTaskStatus, IntelligenceEvent, IntelligenceEventSink,
+    LaunchRequest,
+};
 use nova_notifications::NotificationManager;
 use nova_privacy::{PrivacyManager, IMPROVEMENT_ANALYSIS};
 use nova_scheduler::{
-    ScheduleGate, SchedulerEvent, SchedulerEventSink, ScheduledLaunchRequest, TaskLauncher,
+    ScheduleGate, ScheduledLaunchRequest, SchedulerEvent, SchedulerEventSink, TaskLauncher,
 };
 use nova_tasks::{
     Permission, PermissionDecision, RuntimeState, RuntimeStateSink, TaskEvent, TaskEventSink,
@@ -162,8 +164,7 @@ pub struct AgentScheduleGate {
 
 impl ScheduleGate for AgentScheduleGate {
     fn is_open(&self) -> bool {
-        self.automation
-            .can_run(AutomationComponent::ScheduledTasks)
+        self.automation.can_run(AutomationComponent::ScheduledTasks)
     }
 }
 
@@ -184,7 +185,8 @@ pub struct AgentMonitorGate {
 
 impl MonitorGate for AgentMonitorGate {
     fn is_open(&self) -> bool {
-        self.automation.can_run(AutomationComponent::BackgroundOperation)
+        self.automation
+            .can_run(AutomationComponent::BackgroundOperation)
             && (self.automation.can_run(AutomationComponent::FileMonitoring)
                 || self.automation.can_run(AutomationComponent::GitMonitoring))
     }
@@ -194,7 +196,8 @@ impl MonitorGate for AgentMonitorGate {
             MonitorKind::FileChanged => AutomationComponent::FileMonitoring,
             MonitorKind::GitChanged => AutomationComponent::GitMonitoring,
         };
-        self.automation.can_run(AutomationComponent::BackgroundOperation)
+        self.automation
+            .can_run(AutomationComponent::BackgroundOperation)
             && self.automation.can_run(component)
     }
 }
@@ -242,10 +245,7 @@ pub struct AgentTaskActivityProbe {
 impl TaskActivityProbe for AgentTaskActivityProbe {
     fn has_active(&self, rule_id: &str) -> bool {
         let ids = match self.registry.lock() {
-            Ok(registry) => registry
-                .get(rule_id)
-                .cloned()
-                .unwrap_or_default(),
+            Ok(registry) => registry.get(rule_id).cloned().unwrap_or_default(),
             Err(_) => return false,
         };
         ids.iter().any(|id| {
@@ -269,7 +269,8 @@ pub fn spawn_notification_bridge(
             match receiver.recv().await {
                 Ok(event) => {
                     if automation.can_run(AutomationComponent::Notifications) {
-                        if let Err(error) = notifications.record_event(&event.kind, &event.message) {
+                        if let Err(error) = notifications.record_event(&event.kind, &event.message)
+                        {
                             tracing::warn!("notification bridge failed: {error}");
                         }
                     }
@@ -341,8 +342,7 @@ pub fn intelligence_permissions(tasks: &TaskManager) -> Vec<String> {
     ALL_TASK_PERMISSIONS
         .iter()
         .filter(|permission| {
-            settings.overrides.get(permission.as_str()).copied()
-                != Some(PermissionDecision::Deny)
+            settings.overrides.get(permission.as_str()).copied() != Some(PermissionDecision::Deny)
         })
         .map(|permission| permission.as_str().to_string())
         .collect()
@@ -427,7 +427,10 @@ impl DelegationLauncher for AgentDelegationLauncher {
     }
 
     async fn status(&self, task_id: &str) -> Result<DelegationTaskStatus, String> {
-        let task = self.tasks.get_task(task_id).map_err(|error| error.to_string())?;
+        let task = self
+            .tasks
+            .get_task(task_id)
+            .map_err(|error| error.to_string())?;
         let status = match task.status {
             TaskStatus::Draft | TaskStatus::AwaitingApproval | TaskStatus::Queued => "queued",
             TaskStatus::Running | TaskStatus::Paused => "running",

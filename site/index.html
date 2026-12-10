@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NOVA — a private AI assistant that runs on your computer</title>
+    <meta
+      name="description"
+      content="NOVA is a desktop AI assistant that runs entirely on your own computer with local models through Ollama. No cloud, no telemetry. Public beta for Linux and Windows."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/png" href="img/favicon.png" />
+    <meta property="og:title" content="NOVA — private, local AI assistant (public beta)" />
+    <meta
+      property="og:description"
+      content="Chat, memory, and approved tasks with local models. Your data never leaves your machine."
+    />
+    <meta property="og:image" content="img/og.jpg" />
+    <meta property="og:type" content="website" />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // Apply the saved theme before first paint so the page never flashes
+      // the wrong colours. Storage can be unavailable (private windows,
+      // blocked site data); the page then simply follows the system theme.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("nova-site-theme");
+        } catch (e) {}
+        var root = document.documentElement;
+        if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+        var system = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        root.setAttribute("data-theme-effective", saved === "light" || saved === "dark" ? saved : system);
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="#top" aria-label="NOVA home">
+          <img src="img/nova-logo.png" alt="" width="28" height="28" />
+          <span>NOVA</span>
+        </a>
+        <div class="topbar-actions">
+          <nav class="topnav" aria-label="Page sections">
+            <a href="#features">Features</a>
+            <a href="#privacy">Privacy</a>
+            <a href="#start">Get started</a>
+            <a href="https://github.com/AverageCodeNerd/nova-ai-assistant">GitHub</a>
+          </nav>
+          <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to light mode">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap">
+          <p class="badge">Public beta · experimental</p>
+          <h1>Your AI assistant,<br />running on your own computer.</h1>
+          <p class="lede">
+            NOVA is a desktop assistant for chat, memory and approved tasks, powered by local models
+            through <a href="https://ollama.com">Ollama</a>. Nothing is sent to the cloud, and there is
+            no telemetry.
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">
+              Download the beta
+            </a>
+            <a class="btn" href="https://github.com/AverageCodeNerd/nova-ai-assistant">View the source</a>
+          </div>
+          <p class="platforms">Linux (.deb, AppImage) · Windows (installer) · MIT licensed</p>
+        </div>
+        <div class="wrap shot-hero">
+          <figure class="shot">
+            <img
+              src="img/chat.webp"
+              width="1600"
+              height="1000"
+              alt="NOVA chat window answering a question with a local qwen2.5-coder model, including a highlighted Rust code block"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="wrap">
+          <h2>What NOVA does</h2>
+          <div class="grid">
+            <article class="card">
+              <h3>Local chat</h3>
+              <p>
+                Stream answers from models you have installed in Ollama, with Markdown and code
+                highlighting. NOVA never downloads models or falls back to a cloud provider.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Memory you control</h3>
+              <p>
+                Optional long-term memory stored in a local database. New memories can wait for your
+                approval, and text that looks like a password or API key is blocked from being saved.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Tasks with approvals</h3>
+              <p>
+                Describe a goal and NOVA plans the steps. It can only use registered tools inside folders
+                you trust, and sensitive actions wait for your exact approval.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Intelligence core</h3>
+              <p>
+                Routes work to the best installed model, records decisions, delegates bounded sub-tasks and
+                verifies results, with hard limits on depth, time and model calls.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Automation, opt-in</h3>
+              <p>
+                Schedules, file and Git monitors, and a local notification center. Everything starts off;
+                you choose what may run in the background, and one click pauses it all.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Desktop or server</h3>
+              <p>
+                Runs as a normal desktop app with the engine built in. An optional headless server adds
+                TLS and per-client tokens for using NOVA from another device on your network.
+              </p>
+            </article>
+          </div>
+
+          <figure class="shot shot-wide">
+            <img
+              src="img/intelligence.webp"
+              width="1600"
+              height="1000"
+              loading="lazy"
+              alt="NOVA intelligence core showing outstanding decisions, agent activity and diagnostics panels"
+            />
+            <figcaption>The intelligence core: decisions, delegated agents and diagnostics in one place.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="privacy" class="section section-alt">
+        <div class="wrap split">
+          <div>
+            <h2>Private by design</h2>
+            <ul class="checks">
+              <li>Inference runs on your machine through Ollama on <code>127.0.0.1</code>.</li>
+              <li>No built-in upload, analytics or telemetry endpoint.</li>
+              <li>On first launch you choose what NOVA may remember; every external category starts off.</li>
+              <li>The desktop app opens no network port; the UI talks to the engine in-process.</li>
+              <li>Data and credential files are created owner-only and checked on every start.</li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <img
+              src="img/privacy.webp"
+              width="1600"
+              height="1000"
+              loading="lazy"
+              alt="NOVA first-run privacy choices with local memory, improvement analysis and four external categories, all off by default"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section id="start" class="section">
+        <div class="wrap">
+          <h2>Get started</h2>
+          <ol class="steps">
+            <li>
+              <h3>Install Ollama and a model</h3>
+              <p>Get Ollama from <a href="https://ollama.com/download">ollama.com</a>, then pull a model:</p>
+              <pre><code>ollama pull qwen2.5:7b</code></pre>
+            </li>
+            <li>
+              <h3>Download NOVA</h3>
+              <p>
+                Grab the installer for your system from the
+                <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">releases page</a>.
+                On Linux you can also build and install from source (needs Node.js, Rust and the
+                <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/installation.md#linux-desktop-build-prerequisites-source-build">WebKitGTK build libraries</a>):
+              </p>
+              <pre><code>git clone https://github.com/AverageCodeNerd/nova-ai-assistant
+cd nova-ai-assistant
+npm ci
+scripts/install-linux-user.sh</code></pre>
+            </li>
+            <li>
+              <h3>Launch it</h3>
+              <p>
+                Open NOVA from your app launcher. A startup check confirms the engine, data folders, Ollama
+                and your models are ready before the workspace opens.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section section-alt">
+        <div class="wrap">
+          <h2>Beta: what to expect</h2>
+          <div class="notice">
+            <p>
+              NOVA is an experiment shared early. Expect rough edges and changes between versions, and keep
+              backups of anything important.
+            </p>
+            <ul>
+              <li>Installers are not code-signed yet, so Windows SmartScreen will show a warning.</li>
+              <li>
+                Linux has been run natively on Arch Linux with Hyprland. Other desktops (for example KDE
+                Plasma and GNOME) have not been fully tested yet.
+              </li>
+              <li>
+                Windows builds are produced automatically and have had less hands-on testing than Linux in
+                this beta.
+              </li>
+              <li>
+                Quality and speed depend on your hardware and the model you choose; larger models need more
+                memory.
+              </li>
+            </ul>
+            <p>
+              Found a problem?
+              <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Open an issue on GitHub</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <span>NOVA · MIT License</span>
+        <a href="https://github.com/AverageCodeNerd/nova-ai-assistant">github.com/AverageCodeNerd/nova-ai-assistant</a>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var button = document.getElementById("theme-toggle");
+        function label() {
+          var next = root.getAttribute("data-theme-effective") === "dark" ? "light" : "dark";
+          button.setAttribute("aria-label", "Switch to " + next + " mode");
+          button.title = "Switch to " + next + " mode";
+        }
+        button.addEventListener("click", function () {
+          var next = root.getAttribute("data-theme-effective") === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          root.setAttribute("data-theme-effective", next);
+          try {
+            localStorage.setItem("nova-site-theme", next);
+          } catch (e) {}
+          label();
+        });
+        // Keep following the system theme until the visitor picks one.
+        if (window.matchMedia) {
+          window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", function (event) {
+            if (root.hasAttribute("data-theme")) return;
+            root.setAttribute("data-theme-effective", event.matches ? "light" : "dark");
+            label();
+          });
+        }
+        label();
+      })();
+    </script>
+  </body>
+</html>

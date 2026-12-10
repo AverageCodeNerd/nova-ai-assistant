@@ -108,15 +108,29 @@ impl TaskStore {
         Ok(())
     }
 
+    fn decode_task(
+        json: &str,
+        execution_owner: Option<String>,
+        execution_claimed_at: Option<i64>,
+    ) -> Result<Task, TaskError> {
+        let mut task: Task = serde_json::from_str(json)?;
+        // Claim columns are authoritative. task_json can lag behind an atomic
+        // claim, so hydrate it before callers save the task again.
+        task.execution_owner = execution_owner;
+        task.execution_claimed_at = execution_claimed_at;
+        Ok(task)
+    }
+
     pub fn get_task(&self, id: &str) -> Result<Option<Task>, TaskError> {
         let conn = self.conn.lock().expect("task store lock poisoned");
-        let value: Option<String> = conn
-            .query_row("SELECT task_json FROM tasks WHERE id=?1", params![id], |row| {
-                row.get(0)
-            })
+        let row: Option<(String, Option<String>, Option<i64>)> = conn
+            .query_row(
+                "SELECT task_json, execution_owner, execution_claimed_at FROM tasks WHERE id=?1",
+                params![id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
             .optional()?;
-        value
-            .map(|v| serde_json::from_str(&v).map_err(TaskError::from))
+        row.map(|(json, owner, claimed_at)| Self::decode_task(&json, owner, claimed_at))
             .transpose()
     }
 
@@ -124,23 +138,31 @@ impl TaskStore {
         let conn = self.conn.lock().expect("task store lock poisoned");
         let mut stmt = if project_id.is_some() {
             conn.prepare(
-                "SELECT task_json FROM tasks WHERE project_id=?1 ORDER BY created_at DESC",
+                "SELECT task_json, execution_owner, execution_claimed_at FROM tasks
+                 WHERE project_id=?1 ORDER BY created_at DESC",
             )?
         } else {
-            conn.prepare("SELECT task_json FROM tasks ORDER BY created_at DESC")?
+            conn.prepare(
+                "SELECT task_json, execution_owner, execution_claimed_at FROM tasks
+                 ORDER BY created_at DESC",
+            )?
         };
         let mut out = Vec::new();
         if let Some(project) = project_id {
-            let rows = stmt.query_map(params![project], |row| row.get::<_, String>(0))?;
+            let rows = stmt.query_map(params![project], |row| {
+                Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
+            })?;
             for row in rows {
-                let json: String = row?;
-                out.push(serde_json::from_str::<Task>(&json)?);
+                let (json, owner, claimed_at) = row?;
+                out.push(Self::decode_task(&json, owner, claimed_at)?);
             }
         } else {
-            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
+            })?;
             for row in rows {
-                let json: String = row?;
-                out.push(serde_json::from_str::<Task>(&json)?);
+                let (json, owner, claimed_at) = row?;
+                out.push(Self::decode_task(&json, owner, claimed_at)?);
             }
         }
         Ok(out)
@@ -302,7 +324,9 @@ impl TaskStore {
             None => return Ok(None),
         };
         if approval.status != ApprovalStatus::Pending {
-            return Err(TaskError::Conflict("approval is already resolved".to_string()));
+            return Err(TaskError::Conflict(
+                "approval is already resolved".to_string(),
+            ));
         }
         approval.status = status;
         approval.resolved_at = Some(now_seconds());
@@ -433,11 +457,7 @@ impl TaskStore {
         Ok(())
     }
 
-    pub fn get_setting<T: DeserializeOwned>(
-        &self,
-        key: &str,
-        default: T,
-    ) -> Result<T, TaskError> {
+    pub fn get_setting<T: DeserializeOwned>(&self, key: &str, default: T) -> Result<T, TaskError> {
         let conn = self.conn.lock().expect("task store lock poisoned");
         let value: Option<String> = conn
             .query_row(

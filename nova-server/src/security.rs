@@ -163,7 +163,10 @@ pub async fn security_middleware(
     if !bytes.is_empty() {
         match serde_json::from_slice::<Value>(&bytes) {
             Ok(value) if body_has_token_key(&value) => {
-                return (StatusCode::BAD_REQUEST, "tokens must not be placed in request bodies")
+                return (
+                    StatusCode::BAD_REQUEST,
+                    "tokens must not be placed in request bodies",
+                )
                     .into_response();
             }
             _ => {}
@@ -183,10 +186,9 @@ pub async fn security_middleware(
                 "access-control-allow-headers",
                 HeaderValue::from_static("authorization, content-type, x-nova-internal"),
             );
-            response.headers_mut().insert(
-                "access-control-max-age",
-                HeaderValue::from_static("600"),
-            );
+            response
+                .headers_mut()
+                .insert("access-control-max-age", HeaderValue::from_static("600"));
             return response;
         }
         return StatusCode::NO_CONTENT.into_response();
@@ -195,8 +197,11 @@ pub async fn security_middleware(
     let public = required_permission(&method, &path).is_none();
     if !public {
         if let Some(remaining) = context.check_lockout(peer) {
-            let mut response =
-                (StatusCode::TOO_MANY_REQUESTS, "authentication temporarily locked").into_response();
+            let mut response = (
+                StatusCode::TOO_MANY_REQUESTS,
+                "authentication temporarily locked",
+            )
+                .into_response();
             let seconds = remaining.as_secs().max(1);
             if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
                 response.headers_mut().insert("retry-after", value);
@@ -223,7 +228,8 @@ pub async fn security_middleware(
             Some(token) => token,
             None => {
                 context.record_failure(peer);
-                let response = (StatusCode::UNAUTHORIZED, "missing bearer credential").into_response();
+                let response =
+                    (StatusCode::UNAUTHORIZED, "missing bearer credential").into_response();
                 return with_cors(response, cors_origin.as_deref());
             }
         };
@@ -297,9 +303,11 @@ pub async fn security_middleware(
         if path == "/v1/events" {
             if let Some((id, credential)) = authenticated_client {
                 let clients = context.clients.clone();
-                parts.extensions.insert(EventAuthGuard::new(Arc::new(
-                    move || clients.is_credential_current(&id, &credential),
-                )));
+                parts
+                    .extensions
+                    .insert(EventAuthGuard::new(Arc::new(move || {
+                        clients.is_credential_current(&id, &credential)
+                    })));
             }
         }
     }
@@ -365,9 +373,9 @@ fn has_token_query(query: &str) -> bool {
 
 fn body_has_token_key(value: &Value) -> bool {
     match value {
-        Value::Object(map) => map.iter().any(|(key, value)| {
-            key.eq_ignore_ascii_case("token") || body_has_token_key(value)
-        }),
+        Value::Object(map) => map
+            .iter()
+            .any(|(key, value)| key.eq_ignore_ascii_case("token") || body_has_token_key(value)),
         Value::Array(values) => values.iter().any(body_has_token_key),
         _ => false,
     }
@@ -436,24 +444,27 @@ fn valid_host(config: &ServerConfig, request: &Request) -> bool {
     {
         return false;
     }
-    config.server.allowed_hosts.iter().any(|allowed| {
-        match split_authority(allowed) {
+    config
+        .server
+        .allowed_hosts
+        .iter()
+        .any(|allowed| match split_authority(allowed) {
             Some((name, port)) => {
-                if port.as_deref().map(|port| port != expected_port).unwrap_or(false) {
+                if port
+                    .as_deref()
+                    .map(|port| port != expected_port)
+                    .unwrap_or(false)
+                {
                     return false;
                 }
                 name.eq_ignore_ascii_case(&host.0)
             }
             None => false,
-        }
-    })
+        })
 }
 
 fn normalize_origin(origin: &str) -> String {
-    origin
-        .trim()
-        .trim_end_matches('/')
-        .to_ascii_lowercase()
+    origin.trim().trim_end_matches('/').to_ascii_lowercase()
 }
 
 fn origin_is_allowed(config: &ServerConfig, request: &Request, tls: bool, origin: &str) -> bool {
@@ -480,14 +491,12 @@ fn origin_is_allowed(config: &ServerConfig, request: &Request, tls: bool, origin
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::TempPrivateDir;
 
     #[test]
     fn expired_lockout_clears_failure_count() {
-        let path = std::env::temp_dir().join(format!(
-            "nova-lockout-store-{}.sqlite3",
-            uuid::Uuid::new_v4()
-        ));
-        let store = Arc::new(ClientStore::new(&path).unwrap());
+        let dir = TempPrivateDir::new("lockout-store");
+        let store = Arc::new(ClientStore::new(&dir.file("clients.sqlite3")).unwrap());
         let mut config = ServerConfig::default();
         config.security.auth_failures_before_lockout = 2;
         config.security.auth_lockout_seconds = 0;
@@ -504,17 +513,17 @@ mod tests {
         context.record_failure(peer);
         assert!(context.check_lockout(peer).is_none());
 
-        let _ = std::fs::remove_file(path);
+        drop(dir);
     }
 
     #[test]
     fn authority_from_request_uri_is_accepted_when_host_header_missing() {
         let mut config = ServerConfig::default();
         config.server.port = 18765;
-        config.server.allowed_hosts = vec!["192.168.1.4:18765".to_string()];
+        config.server.allowed_hosts = vec!["192.0.2.4:18765".to_string()];
 
         let allowed = Request::builder()
-            .uri("https://192.168.1.4:18765/health")
+            .uri("https://192.0.2.4:18765/health")
             .body(Body::empty())
             .unwrap();
         assert!(valid_host(&config, &allowed));
@@ -522,7 +531,7 @@ mod tests {
             &config,
             &allowed,
             true,
-            "https://192.168.1.4:18765"
+            "https://192.0.2.4:18765"
         ));
 
         let denied = Request::builder()
@@ -534,7 +543,32 @@ mod tests {
             &config,
             &denied,
             true,
-            "https://192.168.1.4:18765"
+            "https://192.0.2.4:18765"
+        ));
+    }
+
+    #[test]
+    fn wildcard_and_null_origins_are_never_accepted() {
+        let mut config = ServerConfig::default();
+        config.server.allowed_origins = vec!["https://*.example.test".to_string()];
+        let request = Request::builder()
+            .uri("https://127.0.0.1:8765/health")
+            .body(Body::empty())
+            .unwrap();
+
+        assert!(!origin_is_allowed(&config, &request, true, "*"));
+        assert!(!origin_is_allowed(&config, &request, true, "null"));
+        assert!(!origin_is_allowed(
+            &config,
+            &request,
+            true,
+            "https://evil.example.test"
+        ));
+        assert!(!origin_is_allowed(
+            &config,
+            &request,
+            true,
+            "https://app.example.test"
         ));
     }
 }

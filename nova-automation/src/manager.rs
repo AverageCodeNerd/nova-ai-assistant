@@ -145,7 +145,11 @@ impl AutomationManager {
         self.persist(config)?;
         self.sink.emit(AutomationEvent::new(
             "automation.capability_changed",
-            format!("Capability {} {}", name, if enabled { "enabled" } else { "disabled" }),
+            format!(
+                "Capability {} {}",
+                name,
+                if enabled { "enabled" } else { "disabled" }
+            ),
             json!({ "capability": name, "enabled": enabled }),
         ));
         Ok(self.status())
