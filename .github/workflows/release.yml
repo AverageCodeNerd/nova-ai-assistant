@@ -53,7 +53,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
       - run: npm ci
-      - uses: tauri-apps/tauri-action@v0
+      - id: tauri
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -65,8 +66,24 @@ jobs:
             **Before you install**
             - You need [Ollama](https://ollama.com/download) and at least one model, for example `ollama pull qwen2.5:7b`.
             - Installers are not code-signed; Windows SmartScreen will warn. Choose "More info" → "Run anyway" only if you trust this release.
+            - Windows: download `NovaInstaller.exe` (the `.msi` is an alternative installer).
             - Linux: `.deb` for Debian/Ubuntu, `.rpm` for Fedora, `.AppImage` for other distributions.
 
             Known limitations are listed on the website and in `docs/linux-compatibility-report.md`. Please report problems in Issues.
           releaseDraft: true
           prerelease: true
+      # Give the Windows setup program a friendly download name.
+      - name: Rename Windows installer to NovaInstaller.exe
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+        run: |
+          asset_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" \
+            --jq '.[] | select(.name | endswith("-setup.exe")) | .id')
+          if [ -z "$asset_id" ]; then
+            echo "No *-setup.exe asset found on release $RELEASE_ID" >&2
+            exit 1
+          fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" -f name=NovaInstaller.exe
