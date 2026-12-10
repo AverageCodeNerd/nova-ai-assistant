@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +54,14 @@ const manifests = findCargoManifests(root).sort((a, b) =>
 );
 
 console.log(`Found ${manifests.length} Cargo manifests.`);
+
+// The desktop crate embeds the built frontend at compile time
+// (tauri::generate_context! reads frontendDist = ../dist), so a fresh
+// checkout must build the frontend before any Rust test can compile it.
+if (!existsSync(path.join(root, "dist", "index.html"))) {
+  runNpm("frontend build (dist/ missing; needed by src-tauri)", "build");
+}
+
 for (const manifest of manifests) {
   const relative = path.relative(root, manifest);
   run(`cargo test ${relative}`, "cargo", ["test", "--manifest-path", manifest]);
