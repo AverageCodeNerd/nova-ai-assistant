@@ -339,7 +339,14 @@ async fn start_with_failure_point(
         .can(LOCAL_MEMORY)
         .map_err(|e| format!("local memory consent check failed: {e}"))?;
 
-    let model_manager = Arc::new(crate::models::ModelManager::new(None));
+    let providers_dir = config.providers_dir()?;
+    secure_data_dir(&providers_dir, "providers")?;
+    let provider_store = Arc::new(
+        crate::providers::ProviderStore::open(&providers_dir)
+            .map_err(|e| format!("cloud provider settings could not be loaded: {e}"))?,
+    );
+    let model_manager =
+        Arc::new(crate::models::ModelManager::new(None).with_provider_store(provider_store));
     let memory_dir = config.memory_dir()?;
     secure_data_dir(&memory_dir, "memory")?;
     let memory_settings_file = memory_dir.join("memory.toml");
@@ -615,6 +622,7 @@ async fn start_with_failure_point(
             ("events".to_string(), config.events_dir()?),
             ("notifications".to_string(), config.notifications_dir()?),
             ("improvement".to_string(), config.improvement_dir()?),
+            ("providers".to_string(), config.providers_dir()?),
         ],
         default_model: config.tasks.default_model.clone(),
     }));

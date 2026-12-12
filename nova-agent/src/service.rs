@@ -30,6 +30,7 @@ impl InstanceGuard {
             config.improvement_dir(),
             config.privacy_dir(),
             config.intelligence_dir(),
+            config.providers_dir(),
         ];
         let mut locks = Vec::new();
         for directory in directories {

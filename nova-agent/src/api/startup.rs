@@ -149,7 +149,65 @@ pub async fn checks(
         });
     }
 
+    // Optional cloud providers: reported from saved settings only. Startup
+    // never contacts a cloud provider.
+    if let Some(store) = state.models.providers.as_ref() {
+        let consent = state
+            .privacy
+            .can(nova_privacy::CLOUD_MODELS)
+            .unwrap_or(false);
+        let providers: Vec<(String, bool, bool)> = store
+            .list()
+            .into_iter()
+            .map(|view| (view.label, view.enabled, view.ready))
+            .collect();
+        if let Some(check) = cloud_check(consent, &providers) {
+            checks.push(check);
+        }
+    }
+
     Ok(Json(StartupReport::from_checks(checks)))
+}
+
+/// Summarise cloud providers from `(label, enabled, ready)`. Returns `None`
+/// when none is turned on, so the checklist is unchanged for local-only use.
+pub fn cloud_check(consent: bool, providers: &[(String, bool, bool)]) -> Option<StartupCheck> {
+    let enabled: Vec<&(String, bool, bool)> = providers.iter().filter(|p| p.1).collect();
+    if enabled.is_empty() {
+        return None;
+    }
+    let names = |list: &[&(String, bool, bool)]| {
+        list.iter().map(|p| p.0.as_str()).collect::<Vec<_>>().join(", ")
+    };
+    if !consent {
+        return Some(StartupCheck {
+            id: "cloud",
+            label: "Cloud providers",
+            status: CheckStatus::Ok,
+            detail: format!(
+                "Set up ({}) but not used: \"Cloud AI providers\" is off in Privacy",
+                names(&enabled)
+            ),
+            hint: None,
+        });
+    }
+    let missing: Vec<&(String, bool, bool)> = enabled.iter().copied().filter(|p| !p.2).collect();
+    if !missing.is_empty() {
+        return Some(StartupCheck {
+            id: "cloud",
+            label: "Cloud providers",
+            status: CheckStatus::Warning,
+            detail: format!("Missing API key: {}", names(&missing)),
+            hint: Some("Add the key in Settings → Cloud providers, or turn that provider off.".to_string()),
+        });
+    }
+    Some(StartupCheck {
+        id: "cloud",
+        label: "Cloud providers",
+        status: CheckStatus::Ok,
+        detail: format!("On: {} (not contacted at startup)", names(&enabled)),
+        hint: None,
+    })
 }
 
 /// Prove each data folder exists and accepts writes, using a probe file that
@@ -270,6 +328,22 @@ mod tests {
                 .overall,
             CheckStatus::Error
         );
+    }
+
+    #[test]
+    fn cloud_check_cases() {
+        let p = |label: &str, enabled, ready| (label.to_string(), enabled, ready);
+        assert!(cloud_check(true, &[]).is_none());
+        assert!(cloud_check(true, &[p("Anthropic", false, true)]).is_none());
+        let off = cloud_check(false, &[p("Anthropic", true, true)]).unwrap();
+        assert_eq!(off.status, CheckStatus::Ok);
+        assert!(off.detail.contains("off in Privacy"));
+        let missing = cloud_check(true, &[p("Anthropic", true, true), p("OpenAI", true, false)]).unwrap();
+        assert_eq!(missing.status, CheckStatus::Warning);
+        assert!(missing.detail.contains("OpenAI") && !missing.detail.contains("Anthropic"));
+        let on = cloud_check(true, &[p("Anthropic", true, true)]).unwrap();
+        assert_eq!(on.status, CheckStatus::Ok);
+        assert!(on.detail.starts_with("On: Anthropic"));
     }
 
     #[test]

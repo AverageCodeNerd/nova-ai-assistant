@@ -14,7 +14,7 @@ No development tools are required to run either executable.
 1. Start `nova-desktop.exe`.
 2. The app starts its own engine in-process and stores data under the platform app-data directory.
 3. Open **Settings → Deployment** to see the runtime mode. It reads “Standalone (embedded engine)” and shows engine state.
-4. Choose a local model in **Settings → Models**. Inference uses the local Ollama provider; NOVA does not call cloud AI services.
+4. Choose a local model in **Settings → Models**. Inference uses the local Ollama provider by default. Cloud models (Claude, ChatGPT, OpenAI-compatible services) are optional: turn on **Cloud AI providers** in Privacy and add an API key in **Settings → Cloud providers**. NOVA never falls back to a cloud model on its own.
 
 The desktop app does not start a background agent, does not bind an HTTP port, and does not store or display an API token for its own traffic. Closing the window shuts the engine down, stops schedulers/monitors/bridges, and releases data-directory locks.
 
@@ -113,7 +113,7 @@ If the credential lacks the `clients` permission, client records and management 
 
 ## Architecture limitations
 
-- Inference is local to the server host only. NOVA uses Ollama at `http://127.0.0.1:11434` by default; there is no remote inference node and no silent cloud fallback.
+- Inference is local to the server host only. NOVA uses Ollama at `http://127.0.0.1:11434` by default; there is no remote inference node and no silent cloud fallback. Cloud providers configured on the server are contacted by the server host, only with the `cloud_models` consent and only for chats that name a cloud model; remote clients need the `providers` permission to change them.
 - All task, memory, automation, intelligence, and client data remain under the server host's configured data directories. A dashboard does not hold a second copy of that data.
 - Client credentials are per dashboard/integration. There is no full per-client data isolation inside the engine/task stores; permissions control API access, not separate databases.
 - Only one runtime may write a given data root at a time. A second instance using the same directories exits with a lock error.

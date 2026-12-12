@@ -54,6 +54,7 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
             <p>
               NOVA runs locally. Choose what it may remember and analyze. Every external
               category starts off, and NOVA contains no built-in upload or telemetry endpoint.
+              Cloud AI providers are optional and only used for chats where you pick a cloud model.
             </p>
           </div>
         </div>
@@ -123,6 +124,40 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
               checked={choices.external_improvement_sharing}
               onChange={toggle("external_improvement_sharing")}
               label="Improvement sharing consent"
+            />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Cloud AI providers (external, default off)</div>
+              <div className="privacy-gate-desc">
+                Lets chats use Claude, ChatGPT, or another service you connect with your own API key.
+                Only chats where you choose a cloud model are sent, and only to that provider.
+              </div>
+            </div>
+            <Toggle
+              checked={choices.cloud_models}
+              onChange={(next) =>
+                setChoices((current) => ({
+                  ...current,
+                  cloud_models: next,
+                  cloud_memory_context: next ? current.cloud_memory_context : false,
+                }))
+              }
+              label="Cloud AI providers consent"
+            />
+          </label>
+          <label className="privacy-gate-row">
+            <div>
+              <div className="privacy-gate-label">Share memories with cloud models (external, default off)</div>
+              <div className="privacy-gate-desc">
+                Sends relevant memories along with cloud chats. When off, memories stay on this computer.
+              </div>
+            </div>
+            <Toggle
+              checked={choices.cloud_memory_context}
+              disabled={!choices.cloud_models}
+              onChange={toggle("cloud_memory_context")}
+              label="Share memories with cloud models consent"
             />
           </label>
         </div>

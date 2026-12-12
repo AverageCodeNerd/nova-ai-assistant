@@ -34,6 +34,17 @@ pub struct AgentConfig {
     /// Startup defaults for the local intelligence core. Runtime settings and
     /// structured records are persisted in a separate SQLite database.
     pub intelligence: IntelligenceStartupConfig,
+    /// Where optional cloud provider settings and API keys are stored.
+    pub providers: ProvidersConfig,
+}
+
+/// Storage for optional cloud model providers (docs/design/cloud-providers.md).
+/// Settings and keys live in separate owner-only files, never in this config.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProvidersConfig {
+    /// Defaults to `<automation dir>/providers`.
+    pub directory: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,6 +131,7 @@ impl Default for AgentConfig {
             improvement: nova_improvement::ImprovementStartupConfig::default(),
             privacy: PrivacyStartupConfig::default(),
             intelligence: IntelligenceStartupConfig::default(),
+            providers: ProvidersConfig::default(),
         }
     }
 }
@@ -285,6 +297,14 @@ impl AgentConfig {
             Ok(PathBuf::from(d))
         } else {
             Ok(self.automation_dir()?.join("intelligence"))
+        }
+    }
+
+    pub fn providers_dir(&self) -> Result<PathBuf, String> {
+        if let Some(d) = &self.providers.directory {
+            Ok(PathBuf::from(d))
+        } else {
+            Ok(self.automation_dir()?.join("providers"))
         }
     }
 

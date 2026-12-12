@@ -8,6 +8,7 @@
 - The legacy `nova-agent` HTTP listener sends CORS headers only for the exact origins in `ALLOWED_CORS_ORIGINS` (`nova-agent/src/lib.rs`: the Tauri webview origins and the Vite dev server on port 1420). It previously allowed any origin.
 - Non-loopback binds require `server.allow_remote = true` plus a valid TLS certificate and private key. Startup fails otherwise. Plaintext remote servers are not possible.
 - Relative TLS certificate/key, credential-store, and engine-config paths resolve from the directory containing `nova-server.toml`, not the process working directory. Explicit `--config` paths are required for CLI credential commands.
+- Optional cloud model providers (Anthropic, OpenAI, OpenAI-compatible services) are off by default. The **engine**, not the webview, contacts them, over HTTPS with the shared rustls policy (plain HTTP only for a loopback service such as LM Studio). They are used only when the `cloud_models` consent is on, the provider is enabled, and the chosen model id names that provider; there is no fallback in either direction. See `docs/design/cloud-providers.md`.
 - NOVA makes no firewall changes, no router/UPnP configuration, and installs no persistent Windows service automatically.
 
 ## Credentials
@@ -17,6 +18,7 @@
 - Comparison uses `subtle` constant-time equality. Generation uses `rand::rngs::OsRng`. SHA-256 uses `sha2`. No custom cryptography.
 - Tokens are accepted only in the `Authorization: Bearer` header. WebSocket clients use the `nova-auth.<hex-token>` subprotocol because browsers cannot set handshake headers. Tokens in URLs or JSON bodies are rejected.
 - Logs are structured JSON and never include tokens. The legacy shared token is loopback-only and disabled by default.
+- Cloud provider API keys are stored in `providers/provider-keys.toml` (owner-only, checked on every load; a loose file stops startup), separate from settings and from `nova-agent.toml`. They are write-only through the API, redacted in `Debug`/`Display`, and never logged. A provider's 401 text is not passed on because some providers echo part of the key. `/v1/providers/*` needs the dedicated `providers` client permission.
 
 ## Request controls
 
@@ -43,6 +45,7 @@ Client permissions gate API access. They are not a substitute for the engine's e
 | Side effects | Per-action task approvals |
 | Memory storage | Pending-memory approvals and secret detection |
 | Local memory/analysis | `nova-privacy` consent and setup state |
+| Cloud models | `cloud_models` consent (checked per request; withdrawal stops a streaming cloud reply) and `cloud_memory_context` consent for memories; tasks and intelligence stay local |
 | Sub-agents | `nova-intelligence` allowed permissions, depth/count/duration/model-call limits |
 | Improvement targets | Protected prefixes and bounded values |
 
@@ -53,7 +56,7 @@ Intelligence never grants a permission it did not receive, and a model instructi
 - A data-root lock is acquired on every mutable directory before startup. A second instance sharing any directory fails fast; the OS releases locks on crash.
 - All stores use `busy_timeout`; memory and tasks use WAL. Other stores keep their existing journal mode because concurrent cross-process writes are forbidden.
 - Config and migration failures are reported before bind; a failed startup leaves no listener and releases the lock.
-- No hidden telemetry, external bug reports, or cloud fallback exists. External privacy categories are off until explicitly enabled, even then NOVA has no built-in transmission endpoint.
+- No hidden telemetry, external bug reports, or cloud fallback exists. External privacy categories are off until explicitly enabled. The only built-in transmission is chat with a cloud model the user configured and selected; the other external categories still have no transmission endpoint.
 
 ## Known boundaries
 

@@ -1,8 +1,16 @@
 import { useState, useRef, useEffect } from "react";
 import { useApp } from "@/state/AppContext";
 import { useAgent } from "@/state/AgentContext";
-import { listModels, sendChat, cancelChat, type OllamaModel } from "@/services/agentService";
-import { selectDefaultModel } from "@/services/modelSelection";
+import { getProviders, listAllModels, listModels, sendChat, cancelChat } from "@/services/agentService";
+import {
+  cloudNotice,
+  groupModels,
+  needsCloudConfirmation,
+  parseModelId,
+  providerLabel,
+  selectModel,
+} from "@/services/cloudModels";
+import type { ListedModelWire, ProviderWire } from "@/types/providers";
 import type { Conversation, ChatMessage, MemoryProposalResult, MemoryReference } from "@/types/chat";
 import { ConversationList } from "./ConversationList";
 import { MessageList } from "./MessageList";
@@ -15,7 +23,8 @@ export function ChatPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [model, setModel] = useState<string>("");
-  const [models, setModels] = useState<OllamaModel[]>([]);
+  const [models, setModels] = useState<ListedModelWire[]>([]);
+  const [providers, setProviders] = useState<ProviderWire[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -27,11 +36,18 @@ export function ChatPage() {
     }
     let cancelled = false;
     const load = async () => {
-      const m = await listModels();
+      // Local models plus consented cloud models; fall back to the plain
+      // local list if the engine does not understand `scope=all`.
+      let list = await listAllModels();
+      if (list === null) {
+        const local = await listModels();
+        list = (local ?? []).map((m) => ({ ...m, provider: "ollama", location: "local" as const }));
+      }
+      const providerStatus = list.some((m) => m.location === "cloud") ? await getProviders() : null;
       if (cancelled) return;
-      const list = m ?? [];
       setModels(list);
-      setModel((current) => selectDefaultModel(list, current) ?? "");
+      setProviders(providerStatus?.providers ?? []);
+      setModel((current) => selectModel(list, current) ?? "");
     };
     load();
     const interval = setInterval(load, 10000);
@@ -59,13 +75,35 @@ export function ChatPage() {
     setActiveId(id);
   };
 
-  const sendMessage = (text: string, attachments: string[]) => {
-    if (models.length === 0) return;
+  const sendMessage = (text: string, attachments: string[]): boolean => {
+    if (models.length === 0 || !model) return false;
+
+    // The first message to a cloud provider in a conversation asks first.
+    const target = parseModelId(model);
+    if (needsCloudConfirmation(model, active?.cloudConfirmed ?? [])) {
+      const name = providerLabel(target.provider!, providers);
+      if (
+        !window.confirm(
+          `Send this conversation to ${name}?\n\n` +
+            `The messages in this chat will leave your computer and be processed by ${name} under its own terms. ` +
+            `Local models keep everything on this computer.`
+        )
+      ) {
+        return false;
+      }
+    }
+    const confirmedProvider = target.location === "cloud" ? target.provider : null;
 
     let currentActiveId = activeId;
     if (!active) {
       const id = `c${Date.now()}`;
-      const conv: Conversation = { id, title: "New conversation", updatedAt: Date.now(), messages: [] };
+      const conv: Conversation = {
+        id,
+        title: "New conversation",
+        updatedAt: Date.now(),
+        messages: [],
+        cloudConfirmed: confirmedProvider ? [confirmedProvider] : [],
+      };
       setConversations((prev) => [conv, ...prev]);
       setActiveId(id);
       currentActiveId = id;
@@ -85,12 +123,25 @@ export function ChatPage() {
       content: "",
       createdAt: Date.now(),
       streaming: true,
+      source: {
+        model: target.model,
+        location: target.location,
+        provider: target.provider ? providerLabel(target.provider, providers) : "Ollama",
+      },
     };
 
     setConversations((prev) =>
-      prev.map((c) =>
-        c.id === currentActiveId ? { ...c, messages: [...c.messages, userMsg, assistantMsg], updatedAt: Date.now() } : c
-      )
+      prev.map((c) => {
+        if (c.id !== currentActiveId) return c;
+        const confirmed = c.cloudConfirmed ?? [];
+        return {
+          ...c,
+          messages: [...c.messages, userMsg, assistantMsg],
+          updatedAt: Date.now(),
+          cloudConfirmed:
+            confirmedProvider && !confirmed.includes(confirmedProvider) ? [...confirmed, confirmedProvider] : confirmed,
+        };
+      })
     );
 
     setIsStreaming(true);
@@ -163,6 +214,20 @@ export function ChatPage() {
                 : c
             )
           );
+        } else if (event.type === "cloud_notice") {
+          const text = String(event.message ?? "Some context was kept on this computer.");
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === currentActiveId
+                ? {
+                    ...c,
+                    messages: c.messages.map((m) =>
+                      m.id === assistantId ? { ...m, notices: [...(m.notices ?? []), text] } : m
+                    ),
+                  }
+                : c
+            )
+          );
         } else if (event.type === "memory_proposals") {
           const result = event.result as MemoryProposalResult;
           setConversations((prev) =>
@@ -180,6 +245,7 @@ export function ChatPage() {
         }
       }
     );
+    return true;
   };
 
   const stopStreaming = () => {
@@ -212,7 +278,7 @@ export function ChatPage() {
             <div className="message-empty-title">{connected ? "No models installed" : "Agent unavailable"}</div>
             <div className="message-empty-desc">
               {connected
-                ? "Install a model in Ollama (e.g. qwen2.5-coder:14b) and refresh."
+                ? "Install a model in Ollama (e.g. qwen2.5-coder:14b), or connect a cloud provider in Settings."
                 : "Start the NOVA agent and Ollama to begin chatting."}
             </div>
           </div>
@@ -225,7 +291,8 @@ export function ChatPage() {
               isStreaming={isStreaming}
               model={model}
               onModelChange={setModel}
-              models={models.map((m) => ({ id: m.name, name: m.name, provider: "Ollama" }))}
+              groups={groupModels(models, providers)}
+              notice={cloudNotice(model, providers)}
             />
           </>
         )}

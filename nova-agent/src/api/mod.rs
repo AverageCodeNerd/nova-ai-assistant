@@ -9,6 +9,7 @@ pub mod models;
 pub mod monitors;
 pub mod notifications;
 pub mod privacy;
+pub mod providers;
 pub mod scheduler;
 pub mod service;
 pub mod startup;
@@ -298,6 +299,16 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/models/status", get(models::models_status))
         .route("/v1/models", get(models::list_models))
         .route("/v1/models/:name", get(models::get_model))
+        .route("/v1/providers", get(providers::list))
+        .route(
+            "/v1/providers/:id",
+            axum::routing::put(providers::update).delete(providers::remove),
+        )
+        .route(
+            "/v1/providers/:id/key",
+            axum::routing::delete(providers::forget_key),
+        )
+        .route("/v1/providers/:id/test", post(providers::test))
         .route("/v1/chat", post(chat::chat))
         .route("/v1/chat/cancel", post(chat::cancel))
         .route("/v1/memory/status", get(memory::status))

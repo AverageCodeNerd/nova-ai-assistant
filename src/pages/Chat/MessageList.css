@@ -224,3 +224,19 @@
   font-size: var(--fs-micro);
   color: var(--color-text-muted);
 }
+.message-source {
+  margin-left: var(--sp-2);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.message-source-cloud {
+  color: var(--color-warning, var(--color-text-secondary));
+}
+
+.message-notice {
+  margin-top: var(--sp-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-caption);
+}

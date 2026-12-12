@@ -263,6 +263,7 @@ pub async fn security_middleware(
                 clients: true,
                 dashboard: true,
                 engine_control: true,
+                providers: true,
             }
         } else {
             match context.clients.authenticate(&token) {

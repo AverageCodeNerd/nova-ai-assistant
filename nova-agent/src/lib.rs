@@ -4,6 +4,7 @@ pub mod config;
 pub mod engine;
 pub mod events;
 pub mod models;
+pub mod providers;
 pub mod restart;
 pub mod service;
 pub mod state;

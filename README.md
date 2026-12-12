@@ -2,7 +2,7 @@
 
 **A private AI assistant that runs on your own computer.** Public beta · experimental.
 
-NOVA is a desktop app for chat, long-term memory, and planned tasks with approvals, powered by local models through [Ollama](https://ollama.com). Inference stays on your machine, there is no telemetry, and the desktop app opens no network port.
+NOVA is a desktop app for chat, long-term memory, and planned tasks with approvals, powered by local models through [Ollama](https://ollama.com). By default everything stays on your machine, there is no telemetry, and the desktop app opens no network port. If you want, you can also connect Claude, ChatGPT, or another OpenAI-compatible service with your own API key; that is off until you turn it on.
 
 - Website: <https://averagecodenerd.github.io/nova-ai-assistant/>
 - Downloads: [Releases](https://github.com/AverageCodeNerd/nova-ai-assistant/releases) (Linux `.deb` / `.rpm` / AppImage, Windows installer)
@@ -12,6 +12,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 ## Features
 
 - **Local chat** with any model you have installed in Ollama; Markdown and code highlighting.
+- **Optional cloud models**: connect Claude (Anthropic), ChatGPT (OpenAI), or an OpenAI-compatible service such as OpenRouter or LM Studio with your own API key. Off by default, used only in chats where you pick a cloud model, clearly labelled, and memories stay local unless you allow them. See [docs/design/cloud-providers.md](docs/design/cloud-providers.md).
 - **Memory you control**: optional, stored locally, with an approval queue and secret detection.
 - **Tasks with approvals**: plans run only registered tools inside trusted folders; sensitive actions need your exact approval.
 - **Intelligence core**: model routing, decisions, bounded delegation, and verification.
@@ -31,6 +32,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 
    Building needs Node.js 22.6+, Rust, and the WebKitGTK libraries listed in `docs/installation.md`.
 3. Open NOVA from your app launcher.
+4. Optional: to use a cloud model, turn on **Cloud AI providers** in the privacy screen (or Settings → Privacy) and add an API key in **Settings → Cloud providers**. API use is billed by that provider; a ChatGPT Plus or Claude Pro subscription does not cover it.
 
 ## Beta status
 

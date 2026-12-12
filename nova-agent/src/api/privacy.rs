@@ -3,7 +3,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
-use nova_privacy::{ConsentChoices, PrivacyError, LOCAL_MEMORY};
+use nova_privacy::{ConsentChoices, PrivacyError, CLOUD_MODELS, LOCAL_MEMORY};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -90,6 +90,15 @@ async fn sync_memory_consent(state: &AppState) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// Withdrawing cloud consent stops a reply that is still streaming from a
+/// cloud provider, so nothing more is exchanged with it.
+async fn enforce_cloud_consent(state: &AppState) -> Result<(), ApiError> {
+    if !state.privacy.can(CLOUD_MODELS).map_err(map_error)? {
+        state.models.abort_cloud_generation().await;
+    }
+    Ok(())
+}
+
 fn emit(state: &AppState, kind: &str, message: &str) {
     let _ = state.events.send(AgentEvent::new(kind, message));
 }
@@ -114,6 +123,7 @@ pub async fn setup(
         .complete_setup(&req.choices)
         .map_err(map_error)?;
     sync_memory_consent(&state).await?;
+    enforce_cloud_consent(&state).await?;
     emit(
         &state,
         "privacy.setup_completed",
@@ -134,6 +144,7 @@ pub async fn set_consent(
         .set(&category, req.enabled)
         .map_err(map_error)?;
     sync_memory_consent(&state).await?;
+    enforce_cloud_consent(&state).await?;
     emit(
         &state,
         "privacy.consent_updated",
@@ -150,6 +161,7 @@ pub async fn withdraw_all(
     require_auth(&state, &headers, None, req.token.as_deref())?;
     let status = state.privacy.withdraw_all().map_err(map_error)?;
     sync_memory_consent(&state).await?;
+    enforce_cloud_consent(&state).await?;
     emit(
         &state,
         "privacy.withdrawn",

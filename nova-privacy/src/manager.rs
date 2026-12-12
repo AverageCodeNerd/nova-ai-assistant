@@ -73,6 +73,14 @@ impl PrivacyManager {
             "external_improvement_sharing".to_string(),
             choices.external_improvement_sharing.unwrap_or(false),
         );
+        values.insert(
+            "cloud_models".to_string(),
+            choices.cloud_models.unwrap_or(false),
+        );
+        values.insert(
+            "cloud_memory_context".to_string(),
+            choices.cloud_memory_context.unwrap_or(false),
+        );
         self.store.complete_setup(&values)?;
         self.status()
     }

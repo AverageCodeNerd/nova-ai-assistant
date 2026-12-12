@@ -24,8 +24,9 @@ export function PrivacySection() {
     <section className="settings-section" id="sec-privacy">
       <h2 className="settings-section-title">Privacy & consent</h2>
       <p className="settings-section-desc">
-        Each category is independent and stored locally. External categories only record consent;
-        NOVA has no built-in transmission or cloud telemetry endpoint. Withdrawal is immediate.
+        Each category is independent and stored locally. NOVA has no telemetry endpoint; the only
+        thing it ever sends out is a chat with a cloud model you set up and choose, and only when
+        "Cloud AI providers" is on. Withdrawal is immediate and stops a cloud reply in progress.
       </p>
 
       <div className="settings-row">

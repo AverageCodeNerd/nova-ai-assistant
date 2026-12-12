@@ -18,6 +18,8 @@ pub struct ClientPermissions {
     pub clients: bool,
     pub dashboard: bool,
     pub engine_control: bool,
+    /// Cloud provider settings and API keys (write-only).
+    pub providers: bool,
 }
 
 impl ClientPermissions {
@@ -34,6 +36,7 @@ impl ClientPermissions {
         "clients",
         "dashboard",
         "engine_control",
+        "providers",
     ];
 
     pub fn from_names(names: &[String]) -> Result<Self, String> {
@@ -52,6 +55,7 @@ impl ClientPermissions {
                 "clients" => permissions.clients = true,
                 "dashboard" => permissions.dashboard = true,
                 "engine_control" => permissions.engine_control = true,
+                "providers" => permissions.providers = true,
                 other => {
                     return Err(format!(
                         "unknown client permission '{other}'; valid values: {}",
@@ -101,6 +105,9 @@ impl ClientPermissions {
         if self.engine_control {
             names.push("engine_control");
         }
+        if self.providers {
+            names.push("providers");
+        }
         names
     }
 }
@@ -126,6 +133,11 @@ pub fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     }
     if path.starts_with("/v1/service/") {
         return Some("engine_control");
+    }
+    // Provider settings hold API keys: a dedicated permission that no other
+    // permission implies.
+    if path == "/v1/providers" || path.starts_with("/v1/providers/") {
+        return Some("providers");
     }
     if path.starts_with("/v1/models") {
         return Some("models");
@@ -182,6 +194,7 @@ pub fn has_permission(permissions: &ClientPermissions, required: &str) -> bool {
         "clients" => permissions.clients,
         "dashboard" => permissions.dashboard,
         "engine_control" => permissions.engine_control,
+        "providers" => permissions.providers,
         _ => false,
     }
 }
@@ -229,6 +242,33 @@ mod tests {
             Some("config")
         );
         assert_eq!(required_permission("GET", "/v1/clients"), Some("clients"));
+        assert_eq!(
+            required_permission("GET", "/v1/providers"),
+            Some("providers")
+        );
+        assert_eq!(
+            required_permission("PUT", "/v1/providers/custom:router"),
+            Some("providers")
+        );
+        assert_eq!(
+            required_permission("POST", "/v1/providers/openai/test"),
+            Some("providers")
+        );
+        assert_eq!(
+            required_permission("GET", "/v1/providersx"),
+            Some(DENIED_PERMISSION)
+        );
+        let config_only = ClientPermissions {
+            config: true,
+            ..ClientPermissions::default()
+        };
+        assert!(!has_permission(&config_only, "providers"));
+        assert_eq!(
+            ClientPermissions::from_names(&["providers".to_string()])
+                .unwrap()
+                .names(),
+            vec!["providers"]
+        );
         assert_eq!(
             required_permission("GET", "/v1/unknown/route"),
             Some(DENIED_PERMISSION)

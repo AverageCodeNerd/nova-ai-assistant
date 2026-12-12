@@ -52,6 +52,7 @@ const PERMISSION_NAMES = [
   "clients",
   "dashboard",
   "engine_control",
+  "providers",
 ];
 
 export function DeploymentSection() {

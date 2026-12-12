@@ -82,7 +82,17 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         {isUser ? <User size={14} /> : <Bot size={14} />}
       </div>
       <div className="message-body">
-        <div className="message-role">{isUser ? "You" : "NOVA"}</div>
+        <div className="message-role">
+          {isUser ? "You" : "NOVA"}
+          {!isUser && message.source && (
+            <span
+              className={`message-source message-source-${message.source.location}`}
+              title={message.source.location === "cloud" ? "Answered by a cloud model" : "Answered on this computer"}
+            >
+              {message.source.model} · {message.source.location === "cloud" ? `${message.source.provider} (cloud)` : "on this computer"}
+            </span>
+          )}
+        </div>
         <div className="message-content">
           {message.role === "tool" ? (
             <ToolBlock message={message} />
@@ -113,6 +123,11 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           )}
           {message.streaming && <span className="caret" />}
         </div>
+        {message.notices?.map((n, i) => (
+          <div key={i} className="message-notice">
+            {n}
+          </div>
+        ))}
         {message.memoryRefs && message.memoryRefs.length > 0 && (
           <div className="memory-refs">
             <div className="memory-refs-title"><BookOpen size={12} /> Local memories used</div>

@@ -6,13 +6,16 @@ use axum::{
 };
 use futures_util::StreamExt;
 use nova_memory::{MemoryAnalysisResult, MemorySearchQuery};
-use nova_models::{ChatMessage, ChatRequest, ProviderError, Role};
+use nova_models::{ChatMessage, ChatRequest, ModelLocation, ProviderError, Role};
+use nova_privacy::{CLOUD_MEMORY_CONTEXT, CLOUD_MODELS};
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::api::status::authorized;
+use crate::api::tasks::ApiError;
 use crate::api::AppState;
 
 #[derive(Deserialize)]
@@ -124,17 +127,66 @@ fn build_context_message(refs: &[MemoryReference]) -> Option<ChatMessage> {
     })
 }
 
+fn chat_error(status: StatusCode, message: impl Into<String>) -> ApiError {
+    ApiError {
+        status,
+        message: message.into(),
+    }
+}
+
+/// Map a provider failure to an HTTP error with a message the UI can show.
+/// Provider authentication failures are a gateway problem, not NOVA's 401.
+fn provider_error(error: ProviderError) -> ApiError {
+    let status = match &error {
+        ProviderError::ModelNotFound(_) => StatusCode::NOT_FOUND,
+        ProviderError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+        ProviderError::InvalidRequest(_) => StatusCode::BAD_REQUEST,
+        ProviderError::RateLimited(_) => StatusCode::TOO_MANY_REQUESTS,
+        _ => StatusCode::BAD_GATEWAY,
+    };
+    chat_error(status, error.to_string())
+}
+
 pub async fn chat(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<ChatApiRequest>,
-) -> Result<Sse<impl futures_util::stream::Stream<Item = Result<Event, Infallible>>>, StatusCode> {
+) -> Result<Sse<impl futures_util::stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     if !authorized(&state, &headers, req.token.as_deref()) {
-        return Err(StatusCode::UNAUTHORIZED);
+        return Err(chat_error(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
     if req.model.trim().is_empty() || req.messages.is_empty() {
-        return Err(StatusCode::BAD_REQUEST);
+        return Err(chat_error(
+            StatusCode::BAD_REQUEST,
+            "a model and at least one message are required",
+        ));
     }
+
+    // Resolve the model to its provider. Cloud models need the privacy
+    // consent on every request, so withdrawal applies immediately, and are
+    // never used as a fallback for a local model (or the other way round).
+    let consent = |category: &str| {
+        state
+            .privacy
+            .can(category)
+            .map_err(|e| chat_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+    };
+    let cloud_requested = matches!(
+        nova_models::parse_model_id(&req.model),
+        nova_models::ModelTarget::Cloud { .. }
+    );
+    if cloud_requested && !consent(CLOUD_MODELS)? {
+        return Err(chat_error(
+            StatusCode::FORBIDDEN,
+            "cloud models are turned off; enable \"Cloud AI providers\" in Privacy settings",
+        ));
+    }
+    let resolved = state
+        .models
+        .registry
+        .resolve(&req.model)
+        .map_err(provider_error)?;
+    let is_cloud = resolved.location == ModelLocation::Cloud;
 
     let latest_user = req
         .messages
@@ -144,11 +196,17 @@ pub async fn chat(
         .map(|m| m.content.clone())
         .unwrap_or_default();
 
-    let memory_refs = if req.enable_memory {
+    let mut memory_refs = if req.enable_memory {
         retrieve_context(&state, &latest_user, req.project_id.as_deref()).await
     } else {
         Vec::new()
     };
+    // Memories only go to a cloud model with their own, separate consent.
+    let mut withheld_memories = 0usize;
+    if is_cloud && !memory_refs.is_empty() && !consent(CLOUD_MEMORY_CONTEXT)? {
+        withheld_memories = memory_refs.len();
+        memory_refs.clear();
+    }
     let context_message = build_context_message(&memory_refs);
 
     let mut messages = req.messages.clone();
@@ -161,21 +219,22 @@ pub async fn chat(
     }
 
     let chat_req = ChatRequest {
-        model: req.model.clone(),
+        model: resolved.model.clone(),
         messages,
         stream: true,
     };
-    let provider = state.models.registry.provider();
-    let mut stream = match provider.chat_stream(chat_req).await {
-        Ok(stream) => stream,
-        Err(ProviderError::ModelNotFound(_)) => return Err(StatusCode::NOT_FOUND),
-        Err(ProviderError::Unavailable(_)) => return Err(StatusCode::SERVICE_UNAVAILABLE),
-        Err(ProviderError::InvalidRequest(_)) => return Err(StatusCode::BAD_REQUEST),
-        Err(_) => return Err(StatusCode::BAD_GATEWAY),
-    };
+    let mut stream = resolved
+        .provider
+        .chat_stream(chat_req)
+        .await
+        .map_err(provider_error)?;
+    let reply_model = req.model.clone();
+    let provider_id = resolved.provider_id.clone();
+    let location = if is_cloud { "cloud" } else { "local" };
 
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(64);
     let active = state.models.active_task.clone();
+    let active_is_cloud = state.models.active_is_cloud.clone();
     let memory = Arc::clone(&state.memory);
     let project_id = req.project_id.clone();
     let enable_memory = req.enable_memory;
@@ -203,15 +262,28 @@ pub async fn chat(
         let _ = tx
             .send(Ok(Event::default().data(context_event.to_string())))
             .await;
+        if withheld_memories > 0 {
+            let notice = serde_json::json!({
+                "type": "cloud_notice",
+                "reason": "memories_withheld",
+                "count": withheld_memories,
+                "message": "Memories were not shared with the cloud model.",
+            });
+            let _ = tx.send(Ok(Event::default().data(notice.to_string()))).await;
+        }
 
         let mut full_response = String::new();
         while let Some(chunk) = stream.next().await {
             match chunk {
                 Ok(c) => {
                     full_response.push_str(&c.content);
+                    // Report the NOVA model id (prefixed for cloud models),
+                    // not the provider's internal name in `c.model`.
                     let data = serde_json::json!({
                         "type": "chunk",
-                        "model": c.model,
+                        "model": reply_model,
+                        "provider": provider_id,
+                        "location": location,
                         "content": c.content,
                         "done": c.done,
                     });
@@ -231,6 +303,7 @@ pub async fn chat(
             }
         }
         *active.lock().await = None;
+        active_is_cloud.store(false, Ordering::SeqCst);
 
         if enable_memory && !full_response.trim().is_empty() {
             let mut extraction_input = conversation.clone();
@@ -252,6 +325,10 @@ pub async fn chat(
         }
     });
     *state.models.active_task.lock().await = Some(handle);
+    state
+        .models
+        .active_is_cloud
+        .store(is_cloud, Ordering::SeqCst);
 
     let rx_stream = tokio_stream::wrappers::ReceiverStream::new(rx);
     Ok(Sse::new(rx_stream).keep_alive(
@@ -274,5 +351,6 @@ pub async fn cancel(
     if let Some(handle) = guard.take() {
         handle.abort();
     }
+    state.models.active_is_cloud.store(false, Ordering::SeqCst);
     StatusCode::NO_CONTENT
 }

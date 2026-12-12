@@ -26,10 +26,11 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Toggle } from "@/components/ui/Toggle";
-import { Activity, CalendarClock, Cpu, FolderOpen, Network, Radar, Shield, ShieldCheck, Sparkles, Palette, Sliders } from "lucide-react";
+import { Activity, CalendarClock, Cloud, Cpu, FolderOpen, Network, Radar, Shield, ShieldCheck, Sparkles, Palette, Sliders } from "lucide-react";
 import { SchedulerSection } from "@/pages/Settings/SchedulerSection";
 import { MonitorSection } from "@/pages/Settings/MonitorSection";
 import { PrivacySection } from "@/pages/Settings/PrivacySection";
+import { ProvidersSection } from "@/pages/Settings/ProvidersSection";
 import { ImprovementSection } from "@/pages/Settings/ImprovementSection";
 import { IntelligenceSection } from "@/pages/Settings/IntelligenceSection";
 import { DeploymentSection } from "@/pages/Settings/DeploymentSection";
@@ -205,6 +206,7 @@ export function SettingsPage() {
       <div className="settings-nav">
         <SettingsNavItem icon={<Network size={14} />} label="Deployment" active={activeNav === "Deployment"} onClick={() => scrollTo("sec-deployment", "Deployment")} />
         <SettingsNavItem icon={<Cpu size={14} />} label="Models" active={activeNav === "Models"} onClick={() => scrollTo("sec-models", "Models")} />
+        <SettingsNavItem icon={<Cloud size={14} />} label="Cloud providers" active={activeNav === "Cloud providers"} onClick={() => scrollTo("sec-providers", "Cloud providers")} />
         <SettingsNavItem icon={<FolderOpen size={14} />} label="Memory" active={activeNav === "Memory"} onClick={() => scrollTo("sec-memory", "Memory")} />
         <SettingsNavItem icon={<Activity size={14} />} label="Automation" active={activeNav === "Automation"} onClick={() => scrollTo("sec-automation", "Automation")} />
         <SettingsNavItem icon={<CalendarClock size={14} />} label="Schedules" active={activeNav === "Schedules"} onClick={() => scrollTo("sec-scheduler", "Schedules")} />
@@ -260,6 +262,8 @@ export function SettingsPage() {
             ))}
           </div>
         </section>
+
+        <ProvidersSection />
 
         <section className="settings-section">
           <h2 className="settings-section-title">Model routing</h2>

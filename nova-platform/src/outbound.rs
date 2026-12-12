@@ -360,6 +360,44 @@ pub fn validate_provider_base_url(input: Option<&str>) -> Result<String, Network
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
 
+/// Validate the base URL of an HTTP API that is addressed below a path, such
+/// as an OpenAI-compatible service (`https://openrouter.ai/api/v1`).
+///
+/// Same rules as [`validate_provider_base_url`] except that a path is kept:
+/// remote targets must use HTTPS, and embedded credentials, queries, and
+/// fragments are rejected so secrets cannot be placed in the URL. The result
+/// has no trailing slash, so callers append `/models`, `/chat/completions`.
+pub fn validate_api_base_url(input: &str) -> Result<String, NetworkError> {
+    let mut url = Url::parse(input.trim())
+        .map_err(|_| NetworkError::InvalidTarget("URL could not be parsed"))?;
+
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(NetworkError::InvalidTarget(
+            "embedded credentials are not allowed",
+        ));
+    }
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(NetworkError::InvalidTarget("scheme must be http or https"));
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(NetworkError::InvalidTarget(
+            "query and fragment are not allowed",
+        ));
+    }
+    if url.host_str().is_none() {
+        return Err(NetworkError::InvalidTarget("host is required"));
+    }
+    if !is_loopback_url(&url) && url.scheme() != "https" {
+        return Err(NetworkError::InvalidTarget(
+            "remote providers must use https",
+        ));
+    }
+
+    let path = url.path().trim_end_matches('/').to_string();
+    url.set_path(&path);
+    Ok(url.to_string().trim_end_matches('/').to_string())
+}
+
 /// True for loopback hosts and IP addresses. These are the only targets
 /// allowed to use plaintext HTTP by the shared provider URL policy.
 pub fn is_loopback_url(url: &Url) -> bool {
@@ -370,6 +408,11 @@ pub fn is_loopback_url(url: &Url) -> bool {
     host.parse::<IpAddr>()
         .map(|ip| ip.is_loopback())
         .unwrap_or(false)
+}
+
+/// [`is_loopback_url`] for a URL string; unparseable input is not loopback.
+pub fn is_loopback_url_str(input: &str) -> bool {
+    Url::parse(input).is_ok_and(|url| is_loopback_url(&url))
 }
 
 fn same_origin_redirect_policy(max_redirects: usize) -> redirect::Policy {
@@ -475,5 +518,45 @@ mod tests {
             validate_provider_base_url(Some("https://api.example.com/")).unwrap(),
             "https://api.example.com"
         );
+    }
+
+    #[test]
+    fn api_base_url_keeps_path_but_not_secrets_or_plain_http() {
+        assert_eq!(
+            validate_api_base_url("https://openrouter.ai/api/v1/").unwrap(),
+            "https://openrouter.ai/api/v1"
+        );
+        assert_eq!(
+            validate_api_base_url("https://api.example.com").unwrap(),
+            "https://api.example.com"
+        );
+        assert_eq!(
+            validate_api_base_url("http://127.0.0.1:1234/v1").unwrap(),
+            "http://127.0.0.1:1234/v1"
+        );
+        assert!(matches!(
+            validate_api_base_url("http://api.example.com/v1"),
+            Err(NetworkError::InvalidTarget(
+                "remote providers must use https"
+            ))
+        ));
+        assert!(matches!(
+            validate_api_base_url("https://user:key@api.example.com/v1"),
+            Err(NetworkError::InvalidTarget(
+                "embedded credentials are not allowed"
+            ))
+        ));
+        assert!(matches!(
+            validate_api_base_url("https://api.example.com/v1?key=secret"),
+            Err(NetworkError::InvalidTarget(
+                "query and fragment are not allowed"
+            ))
+        ));
+        assert!(validate_api_base_url("ftp://api.example.com").is_err());
+        assert!(validate_api_base_url("not a url").is_err());
+        assert!(is_loopback_url_str("http://127.0.0.1:1234/v1"));
+        assert!(is_loopback_url_str("http://localhost:1234"));
+        assert!(!is_loopback_url_str("https://openrouter.ai/api/v1"));
+        assert!(!is_loopback_url_str("nonsense"));
     }
 }

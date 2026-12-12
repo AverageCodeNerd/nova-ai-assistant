@@ -29,7 +29,7 @@ Create credentials with `nova-server.exe clients add --name ... --permissions ..
 | Permission | Grants |
 |---|---|
 | `status` | Lifecycle status and event stream |
-| `models` | Local model discovery/status |
+| `models` | Model discovery/status (local; cloud models only with consent and `?scope=all`) |
 | `chat` | Streaming chat |
 | `memory_read` / `memory_write` | Memory reads / writes, approvals, backup, restore |
 | `tasks` | Read tasks |
@@ -39,6 +39,7 @@ Create credentials with `nova-server.exe clients add --name ... --permissions ..
 | `clients` | Client credential management |
 | `dashboard` | Aggregate dashboard and manifest |
 | `engine_control` | Explicitly exposed runtime operations only; service control is always rejected by the server transport |
+| `providers` | Optional cloud provider settings and API keys (`/v1/providers/*`). Not implied by any other permission |
 
 Permissions gate **transport access only**. They never widen task tool permissions, trusted directories, action approvals, privacy consent, or delegation limits. No endpoint grants unrestricted tool execution; task execution always goes through the existing planner, validator, permission manager, and approvals.
 
@@ -56,11 +57,12 @@ All engine routes are reused unchanged from `nova-agent`:
 | Privacy | `/v1/privacy/*` | Setup, consent categories, withdrawal |
 | Improvement | `/v1/improvement/*` | Bounded proposals only; protected targets rejected |
 | Intelligence | `/v1/intelligence/*` | Decisions, routing, context, verification, delegation, feedback |
-| Models | `/v1/models/*` | Local Ollama provider status and model list |
-| Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events |
+| Models | `/v1/models/*` | Local Ollama provider status and model list. `GET /v1/models?scope=all` adds cloud models (when the `cloud_models` consent is on) as `{...ModelInfo, provider, location:"local"\|"cloud"}`; without `scope=all` the response is unchanged |
+| Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events. Accepts local names or prefixed cloud ids (see below) |
+| Providers | `GET /v1/providers`, `PUT /v1/providers/:id`, `DELETE /v1/providers/:id`, `DELETE /v1/providers/:id/key`, `POST /v1/providers/:id/test` | Optional cloud providers (`anthropic`, `openai`, `custom:<name>`). API keys are write-only: responses carry `key_set` and `key_hint` (`…a1b2`) only. `test` contacts the provider and requires the `cloud_models` consent |
 | Memory | `/v1/memory/*` | CRUD, search, pending approvals, reindex, backup, restore, config |
 | Tasks | `/v1/tasks/*` | Create, plan, start, pause, resume, cancel, approvals, permissions, tools, history, events |
-| Startup | `GET /v1/startup/checks` | Desktop launch checklist: engine, data folders, Ollama, models. Returns `{overall, checks:[{id,label,status,detail,hint?}]}` with `status` `ok`/`warning`/`error`. Not mapped in `nova-server`, so remote clients get `403` (it reports local folder paths) |
+| Startup | `GET /v1/startup/checks` | Desktop launch checklist: engine, data folders, Ollama, models, and a `cloud` row when a cloud provider is turned on (from saved settings; providers are not contacted). Returns `{overall, checks:[{id,label,status,detail,hint?}]}` with `status` `ok`/`warning`/`error`. Not mapped in `nova-server`, so remote clients get `403` (it reports local folder paths) |
 
 Server-only additions:
 
@@ -97,7 +99,9 @@ Content-Type: application/json
 {"model":"qwen2.5-coder:14b","messages":[{"role":"user","content":"Hello"}]}
 ```
 
-Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records.
+Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records. `chunk` frames also carry `model`, `provider`, and `location` (`local`/`cloud`).
+
+Model ids: plain names (`qwen2.5:7b`) are Ollama models. Cloud models are prefixed with their provider id: `anthropic/<model>`, `openai/<model>`, `custom:<name>/<model>`. A cloud id needs the `cloud_models` privacy consent (`403` otherwise) and an enabled provider (`503` otherwise); NOVA never falls back to another provider. Relevant memories are attached to cloud chats only with the separate `cloud_memory_context` consent; otherwise a `{"type":"cloud_notice","reason":"memories_withheld"}` frame is sent. Errors before the stream starts are JSON `{"error": "..."}` with `400`, `403`, `404`, `429` (provider rate limit), `502` (provider error, including a rejected API key), or `503`.
 
 ## Events
 
@@ -105,7 +109,7 @@ Response is `text/event-stream` with `data:` frames containing `{type,content,do
 
 ## Limits and boundaries
 
-- Inference is local-only. There is no cloud fallback, external AI API, or automatic model download.
+- Inference is local by default. Cloud providers (Anthropic, OpenAI, OpenAI-compatible) are opt-in: privacy consent, a configured provider, and an explicitly chosen cloud model are all required, and they are never a fallback. Tasks, delegation, the intelligence core, and memory embeddings always use the local provider. There is no automatic model download.
 - Intelligence does not grant permissions; sub-agents are scoped and resource-limited.
 - Learning proposals stay inside the existing approval/privacy flow and protected-target list.
 - Frontend live updates reuse this event stream; there is no second event bus.

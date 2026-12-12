@@ -105,3 +105,17 @@
   font-size: var(--fs-micro);
   color: var(--color-text-muted);
 }
+.cloud-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+  color: var(--color-warning, var(--color-text-secondary));
+  font-size: var(--fs-meta);
+}
+
+.model-select {
+  min-width: 200px;
+  width: auto;
+  max-width: 320px;
+}

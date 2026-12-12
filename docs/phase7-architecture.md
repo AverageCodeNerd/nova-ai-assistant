@@ -255,7 +255,7 @@ Each gate must pass before the next begins. No milestone will be marked complete
 
 ## 12. Explicit non-goals for Phase 7
 
-- No cloud fallback or external AI provider.
+- No cloud fallback. (Optional, consent-gated cloud providers were added later for chat only; see `docs/design/cloud-providers.md`.)
 - No automatic firewall, router, UPnP, or Windows Service installation.
 - No second implementation of intelligence, tasks, memory, permissions, or approvals.
 - No persistent dashboard storage of server credentials.

@@ -98,6 +98,9 @@ test("privacy helpers default external consent off", () => {
   assert.equal(enabledConsentCount({ ...privacy, setup_complete: false }), 0);
   assert.equal(choicesFromStatus(privacy).local_memory, true);
   assert.equal(choicesFromStatus(privacy).external_bug_reports, false);
+  assert.equal(defaultConsentChoices().cloud_models, false);
+  assert.equal(defaultConsentChoices().cloud_memory_context, false);
+  assert.equal(choicesFromStatus(privacy).cloud_models, false);
 });
 
 test("privacy event filter only matches privacy events", () => {

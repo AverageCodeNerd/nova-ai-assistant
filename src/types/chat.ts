@@ -26,6 +26,10 @@ export interface ChatMessage {
   toolCall?: { name: string; status: "running" | "done" | "error"; result?: string };
   memoryRefs?: MemoryReference[];
   memoryProposals?: MemoryProposalResult;
+  /** Which model answered and where it ran (set when the reply starts). */
+  source?: { model: string; location: "local" | "cloud"; provider: string };
+  /** Notices from the engine, e.g. memories withheld from a cloud model. */
+  notices?: string[];
 }
 
 export interface Conversation {
@@ -33,4 +37,6 @@ export interface Conversation {
   title: string;
   updatedAt: number;
   messages: ChatMessage[];
+  /** Cloud providers the user already confirmed sending this chat to. */
+  cloudConfirmed?: string[];
 }

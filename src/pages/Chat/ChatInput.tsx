@@ -1,28 +1,30 @@
 import React, { useState, useRef } from "react";
-import { Send, Square, Paperclip, X } from "lucide-react";
+import { Send, Square, Paperclip, X, Cloud } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
+import type { ModelGroup } from "@/services/cloudModels";
 import "./ChatInput.css";
 
-interface Model { id: string; name: string; provider: string; }
-
 interface Props {
-  onSend: (text: string, attachments: string[]) => void;
+  /** Returns false when the message was not sent (e.g. the user declined a cloud confirmation). */
+  onSend: (text: string, attachments: string[]) => boolean;
   onStop: () => void;
   isStreaming: boolean;
   model: string;
   onModelChange: (id: string) => void;
-  models: Model[];
+  groups: ModelGroup[];
+  /** Shown above the box while a cloud model is selected. */
+  notice: string | null;
 }
 
-export function ChatInput({ onSend, onStop, isStreaming, model, onModelChange, models }: Props) {
+export function ChatInput({ onSend, onStop, isStreaming, model, onModelChange, groups, notice }: Props) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleSend = () => {
     if (!text.trim() && attachments.length === 0) return;
-    onSend(text.trim(), attachments);
+    if (!onSend(text.trim(), attachments)) return;
     setText("");
     setAttachments([]);
   };
@@ -44,7 +46,12 @@ export function ChatInput({ onSend, onStop, isStreaming, model, onModelChange, m
   };
 
   return (
-    <div className="chat-input">
+    <div className={`chat-input${notice ? " chat-input-cloud" : ""}`}>
+      {notice && (
+        <div className="cloud-notice" role="note">
+          <Cloud size={12} /> {notice}
+        </div>
+      )}
       {attachments.length > 0 && (
         <div className="attachment-list">
           {attachments.map((a) => (
@@ -89,11 +96,25 @@ export function ChatInput({ onSend, onStop, isStreaming, model, onModelChange, m
         </div>
       </div>
       <div className="chat-input-footer">
-        <Select value={model} onChange={(e) => onModelChange(e.target.value)} className="model-select">
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name} · {m.provider}
+        <Select
+          value={model}
+          onChange={(e) => onModelChange(e.target.value)}
+          className="model-select"
+          aria-label="Model"
+        >
+          {model === "" && (
+            <option value="" disabled>
+              Choose a model
             </option>
+          )}
+          {groups.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.options.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </Select>
         <span className="input-hint">Enter to send · Shift+Enter for newline</span>

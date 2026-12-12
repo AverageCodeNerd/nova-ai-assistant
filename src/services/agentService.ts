@@ -83,6 +83,14 @@ export interface AgentEvent {
   timestamp: number;
 }
 
+import type {
+  ListedModelWire,
+  ProvidersStatusWire,
+  ProviderTestWire,
+  ProviderUpdatePayload,
+  ProviderWire,
+} from "@/types/providers";
+import { chatErrorMessage } from "./cloudModels";
 import { pickMemoryDirectoryPath as nativePickMemoryDirectory } from "./desktopIntegration";
 import {
   configureAgentConnection,
@@ -140,6 +148,47 @@ export async function listModels(): Promise<OllamaModel[] | null> {
     const response = await transportRequest("/v1/models");
     if (response.status !== 200) return null;
     return JSON.parse(response.body) as OllamaModel[];
+  });
+}
+
+/** Local models plus, when cloud consent is on, the active cloud providers' models. */
+export async function listAllModels(): Promise<ListedModelWire[] | null> {
+  return quiet(async () => {
+    const response = await transportRequest("/v1/models?scope=all");
+    if (response.status !== 200) return null;
+    return JSON.parse(response.body) as ListedModelWire[];
+  });
+}
+
+export function getProviders(): Promise<ProvidersStatusWire | null> {
+  return quiet(() => request<ProvidersStatusWire>("/v1/providers"));
+}
+
+export function updateProvider(id: string, payload: ProviderUpdatePayload): Promise<ProviderWire> {
+  return request<ProviderWire>(`/v1/providers/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function forgetProviderKey(id: string): Promise<ProviderWire> {
+  return request<ProviderWire>(`/v1/providers/${encodeURIComponent(id)}/key`, {
+    method: "DELETE",
+    body: JSON.stringify({}),
+  });
+}
+
+export function removeProvider(id: string): Promise<void> {
+  return request<void>(`/v1/providers/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    body: JSON.stringify({}),
+  });
+}
+
+export function testProvider(id: string): Promise<ProviderTestWire> {
+  return request<ProviderTestWire>(`/v1/providers/${encodeURIComponent(id)}/test`, {
+    method: "POST",
+    body: JSON.stringify({}),
   });
 }
 
@@ -223,7 +272,9 @@ export async function sendChat(
     }
   } catch (e: any) {
     if (e?.name !== "AbortError" && !failed) {
-      onError(e?.message ?? "Connection failed");
+      // Desktop transport errors arrive as plain strings carrying the
+      // engine's JSON error; show its message instead of "Connection failed".
+      onError(chatErrorMessage(e));
     }
   }
 }

@@ -19,6 +19,10 @@ export interface ConsentChoicesPayload {
   external_usage_analytics: boolean;
   external_model_feedback: boolean;
   external_improvement_sharing: boolean;
+  /** Allow chats with cloud models the user sets up (Settings → Cloud providers). */
+  cloud_models: boolean;
+  /** Allow relevant memories to be sent along with cloud chats. */
+  cloud_memory_context: boolean;
 }
 
 export function isPrivacyEventKind(kind: string): boolean {
@@ -33,6 +37,8 @@ export function defaultConsentChoices(): ConsentChoicesPayload {
     external_usage_analytics: false,
     external_model_feedback: false,
     external_improvement_sharing: false,
+    cloud_models: false,
+    cloud_memory_context: false,
   };
 }
 

@@ -90,3 +90,31 @@ fn withdrawal_is_immediate_and_persisted() {
     let reopened = PrivacyManager::new(&root.join("privacy.sqlite3")).expect("reopen");
     assert!(!reopened.can(LOCAL_MEMORY).expect("persisted"));
 }
+
+#[test]
+fn cloud_categories_are_external_and_start_off() {
+    let root = temp_dir("cloud");
+    let privacy = PrivacyManager::new(&root.join("privacy.sqlite3")).expect("manager");
+    for id in [
+        nova_privacy::CLOUD_MODELS,
+        nova_privacy::CLOUD_MEMORY_CONTEXT,
+    ] {
+        assert!(is_external_category(id), "{id} must be external");
+        assert!(!privacy.can(id).unwrap(), "{id} must be off before setup");
+    }
+    // Completing setup with other categories on leaves cloud use off.
+    privacy
+        .complete_setup(&ConsentChoices {
+            local_memory: Some(true),
+            ..ConsentChoices::default()
+        })
+        .expect("setup");
+    assert!(!privacy.can(nova_privacy::CLOUD_MODELS).unwrap());
+    assert!(!privacy.can(nova_privacy::CLOUD_MEMORY_CONTEXT).unwrap());
+
+    privacy.set(nova_privacy::CLOUD_MODELS, true).unwrap();
+    assert!(privacy.can(nova_privacy::CLOUD_MODELS).unwrap());
+    assert!(!privacy.can(nova_privacy::CLOUD_MEMORY_CONTEXT).unwrap());
+    privacy.withdraw_all().unwrap();
+    assert!(!privacy.can(nova_privacy::CLOUD_MODELS).unwrap());
+}

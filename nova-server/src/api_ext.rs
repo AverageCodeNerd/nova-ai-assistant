@@ -275,8 +275,9 @@ pub async fn developer_manifest(State(state): State<ServerState>) -> Json<Value>
             { "prefix": "/v1/runtime/ready", "permission": null, "description": "public readiness" },
             { "prefix": "/v1/status", "permission": "status", "description": "engine lifecycle status" },
             { "prefix": "/v1/events", "permission": "status", "description": "live agent event stream" },
-            { "prefix": "/v1/models", "permission": "models", "description": "local model discovery and routing" },
-            { "prefix": "/v1/chat", "permission": "chat", "description": "local streaming chat" },
+            { "prefix": "/v1/models", "permission": "models", "description": "model discovery (local by default; ?scope=all adds consented cloud models)" },
+            { "prefix": "/v1/chat", "permission": "chat", "description": "streaming chat (local, or a consented cloud model)" },
+            { "prefix": "/v1/providers", "permission": "providers", "description": "optional cloud provider settings; API keys are write-only" },
             { "prefix": "/v1/memory", "permission": "memory_read/memory_write", "description": "memory, pending approvals, backup and restore" },
             { "prefix": "/v1/tasks", "permission": "tasks/execute/approvals", "description": "planned autonomous tasks" },
             { "prefix": "/v1/intelligence", "permission": "status/config", "description": "decisions, routing, verification, delegation" },
@@ -296,7 +297,7 @@ pub async fn developer_manifest(State(state): State<ServerState>) -> Json<Value>
             "improvement.*", "notification.*"
         ],
         "notes": [
-            "All inference is local-only; there is no cloud fallback.",
+            "Inference is local by default. Cloud providers are opt-in (privacy consent plus a configured provider plus an explicitly chosen model) and are never used as a fallback.",
             "Client permissions never widen task permissions, trusted directories, approvals, privacy consent, or delegation limits; client management cannot grant beyond the caller's own permissions.",
             "See docs/api.md for typed request and response shapes."
         ]

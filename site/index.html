@@ -6,14 +6,14 @@
     <title>NOVA — a private AI assistant that runs on your computer</title>
     <meta
       name="description"
-      content="NOVA is a desktop AI assistant that runs entirely on your own computer with local models through Ollama. No cloud, no telemetry. Public beta for Linux and Windows."
+      content="NOVA is a desktop AI assistant that runs on your own computer with local models through Ollama. Local by default, no telemetry, optional cloud models with your own key. Public beta for Linux and Windows."
     />
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" type="image/png" href="img/favicon.png" />
     <meta property="og:title" content="NOVA — private, local AI assistant (public beta)" />
     <meta
       property="og:description"
-      content="Chat, memory, and approved tasks with local models. Your data never leaves your machine."
+      content="Chat, memory, and approved tasks with local models. Local by default; cloud models only if you turn them on."
     />
     <meta property="og:image" content="img/og.jpg" />
     <meta property="og:type" content="website" />
@@ -68,8 +68,8 @@
           <h1>Your AI assistant,<br />running on your own computer.</h1>
           <p class="lede">
             NOVA is a desktop assistant for chat, memory and approved tasks, powered by local models
-            through <a href="https://ollama.com">Ollama</a>. Nothing is sent to the cloud, and there is
-            no telemetry.
+            through <a href="https://ollama.com">Ollama</a>. By default nothing leaves your computer, and
+            there is no telemetry. Want Claude or ChatGPT too? Connect them with your own API key.
           </p>
           <div class="cta">
             <a class="btn btn-primary" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">
@@ -99,7 +99,8 @@
               <h3>Local chat</h3>
               <p>
                 Stream answers from models you have installed in Ollama, with Markdown and code
-                highlighting. NOVA never downloads models or falls back to a cloud provider.
+                highlighting. Optionally add Claude, ChatGPT or an OpenAI-compatible service with your
+                own API key. NOVA never downloads models or quietly switches to a cloud model.
               </p>
             </article>
             <article class="card">
@@ -158,6 +159,10 @@
             <h2>Private by design</h2>
             <ul class="checks">
               <li>Inference runs on your machine through Ollama on <code>127.0.0.1</code>.</li>
+              <li>
+                Cloud models are optional and off by default. When you pick one, NOVA tells you where your
+                messages go, asks before the first send, and keeps memories local unless you allow them.
+              </li>
               <li>No built-in upload, analytics or telemetry endpoint.</li>
               <li>On first launch you choose what NOVA may remember; every external category starts off.</li>
               <li>The desktop app opens no network port; the UI talks to the engine in-process.</li>

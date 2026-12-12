@@ -6,21 +6,29 @@ pub const EXTERNAL_BUG_REPORTS: &str = "external_bug_reports";
 pub const EXTERNAL_USAGE_ANALYTICS: &str = "external_usage_analytics";
 pub const EXTERNAL_MODEL_FEEDBACK: &str = "external_model_feedback";
 pub const EXTERNAL_IMPROVEMENT_SHARING: &str = "external_improvement_sharing";
+/// Chats that use a cloud model are sent to that provider.
+pub const CLOUD_MODELS: &str = "cloud_models";
+/// Relevant memories may be attached to chats with cloud models.
+pub const CLOUD_MEMORY_CONTEXT: &str = "cloud_memory_context";
 
-pub const ALL_CATEGORIES: [&str; 6] = [
+pub const ALL_CATEGORIES: [&str; 8] = [
     LOCAL_MEMORY,
     IMPROVEMENT_ANALYSIS,
     EXTERNAL_BUG_REPORTS,
     EXTERNAL_USAGE_ANALYTICS,
     EXTERNAL_MODEL_FEEDBACK,
     EXTERNAL_IMPROVEMENT_SHARING,
+    CLOUD_MODELS,
+    CLOUD_MEMORY_CONTEXT,
 ];
 
-pub const EXTERNAL_CATEGORIES: [&str; 4] = [
+pub const EXTERNAL_CATEGORIES: [&str; 6] = [
     EXTERNAL_BUG_REPORTS,
     EXTERNAL_USAGE_ANALYTICS,
     EXTERNAL_MODEL_FEEDBACK,
     EXTERNAL_IMPROVEMENT_SHARING,
+    CLOUD_MODELS,
+    CLOUD_MEMORY_CONTEXT,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +58,8 @@ pub struct ConsentChoices {
     pub external_usage_analytics: Option<bool>,
     pub external_model_feedback: Option<bool>,
     pub external_improvement_sharing: Option<bool>,
+    pub cloud_models: Option<bool>,
+    pub cloud_memory_context: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -96,6 +106,16 @@ pub fn category_metadata(id: &str) -> PrivacyCategory {
         EXTERNAL_IMPROVEMENT_SHARING => (
             "Improvement sharing",
             "Consent to share local improvement proposals. NOVA never transmits them automatically.",
+            true,
+        ),
+        CLOUD_MODELS => (
+            "Cloud AI providers",
+            "Allow chats with cloud models you configure (for example Claude or ChatGPT). Messages in those chats are sent to that provider. Local models are not affected.",
+            true,
+        ),
+        CLOUD_MEMORY_CONTEXT => (
+            "Share memories with cloud models",
+            "Attach relevant memories to chats with cloud models. When off, memories stay on this computer even in cloud chats.",
             true,
         ),
         _ => ("Unknown", "Unknown consent category", false),

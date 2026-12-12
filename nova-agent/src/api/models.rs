@@ -3,6 +3,8 @@ use axum::{
     http::StatusCode,
     Json,
 };
+use nova_models::{ListedModel, ModelLocation};
+use nova_privacy::CLOUD_MODELS;
 use serde::Deserialize;
 
 use crate::api::status::authorized;
@@ -11,6 +13,14 @@ use crate::api::AppState;
 #[derive(Deserialize, Default)]
 pub struct TokenQuery {
     pub token: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct ListQuery {
+    pub token: Option<String>,
+    /// `all` adds the models of active cloud providers (when cloud consent is
+    /// on). Anything else lists local models only, exactly as before.
+    pub scope: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -32,16 +42,45 @@ pub async fn models_status(
 
 pub async fn list_models(
     State(state): State<AppState>,
-    Query(q): Query<TokenQuery>,
+    Query(q): Query<ListQuery>,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     if !authorized(&state, &headers, q.token.as_deref()) {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    match state.models.list_models().await {
-        Ok(models) => Ok(Json(serde_json::to_value(models).unwrap())),
-        Err(_) => Err(StatusCode::BAD_GATEWAY),
+    if q.scope.as_deref() != Some("all") {
+        return match state.models.list_models().await {
+            Ok(models) => Ok(Json(serde_json::to_value(models).unwrap())),
+            Err(_) => Err(StatusCode::BAD_GATEWAY),
+        };
     }
+
+    // Local models are tagged; an unreachable Ollama must not hide cloud
+    // models (and the other way round), so each side fails independently.
+    let mut listed: Vec<ListedModel> = match state.models.list_models().await {
+        Ok(models) => models
+            .into_iter()
+            .map(|info| ListedModel {
+                info,
+                provider: state.models.registry.provider().provider_name().to_string(),
+                location: ModelLocation::Local,
+            })
+            .collect(),
+        Err(e) => {
+            tracing::debug!("local model listing failed: {e}");
+            Vec::new()
+        }
+    };
+    let cloud_allowed = state
+        .privacy
+        .can(CLOUD_MODELS)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if cloud_allowed {
+        let (cloud, errors) = state.models.registry.list_cloud_models().await;
+        state.models.record_provider_errors(errors);
+        listed.extend(cloud);
+    }
+    Ok(Json(serde_json::to_value(listed).unwrap()))
 }
 
 pub async fn get_model(
