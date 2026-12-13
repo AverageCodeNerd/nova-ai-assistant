@@ -12,6 +12,8 @@ use tauri::{ipc::Channel, Manager, WindowEvent};
 use tokio::sync::{oneshot, Mutex};
 use tower::ServiceExt;
 
+mod updates;
+
 struct DesktopRuntime {
     engine: Arc<EngineHandle>,
     next_subscription: AtomicU64,
@@ -222,6 +224,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             focus_main_window(app);
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             nova_agent::init_tracing();
             app.manage(StartupState {
@@ -258,7 +261,9 @@ pub fn run() {
             nova_engine_startup,
             nova_retry_engine_startup,
             pick_memory_directory,
-            copy_text_to_clipboard
+            copy_text_to_clipboard,
+            updates::nova_update_check,
+            updates::nova_update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

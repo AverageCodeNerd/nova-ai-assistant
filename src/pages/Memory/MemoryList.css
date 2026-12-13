@@ -186,7 +186,7 @@
 
 .memory-pending-item {
   background: var(--color-warning-soft);
-  border: 1px solid rgba(197, 166, 107, 0.3);
+  border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-md);
   padding: var(--sp-2);
   display: flex;

@@ -43,7 +43,7 @@
 
 .btn-primary {
   background: var(--color-accent);
-  color: #171A19;
+  color: var(--color-on-accent);
   border-color: var(--color-accent);
 }
 
@@ -53,7 +53,7 @@
 }
 
 .btn-primary:active:not(:disabled) {
-  background: #95A890;
+  background: var(--color-accent-active);
 }
 
 .btn-secondary {

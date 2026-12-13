@@ -60,7 +60,7 @@
 
 .task-approval {
   background: var(--color-warning-soft);
-  border: 1px solid rgba(197, 166, 107, 0.3);
+  border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-lg);
   padding: var(--sp-3);
   display: flex;
@@ -261,7 +261,7 @@
   flex-direction: column;
   gap: var(--sp-1);
   padding: var(--sp-2);
-  border: 1px solid rgba(192, 92, 92, 0.35);
+  border: 1px solid var(--color-error-border);
   border-radius: var(--radius-md);
   background: var(--color-error-soft);
   color: var(--color-error);

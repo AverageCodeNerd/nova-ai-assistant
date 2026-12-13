@@ -1,5 +1,8 @@
 :root {
-  /* Color system */
+  color-scheme: dark;
+
+  /* Color system: these are the default "NOVA Sage" theme. Other themes
+     (src/services/themes.ts) override them on <html> at runtime. */
   --color-bg: #171A19;
   --color-sidebar: #1D2220;
   --color-surface: #242927;
@@ -9,15 +12,23 @@
   --color-text: #E8EBE5;
   --color-text-secondary: #9AA39C;
   --color-text-muted: #6B736D;
+  /* Older alias used by some panels; always follows the theme's text colour. */
+  --color-text-primary: var(--color-text);
   --color-accent: #A4B69D;
   --color-accent-hover: #B3C4AB;
+  --color-accent-active: #95A890;
+  --color-on-accent: #171A19;
   --color-accent-soft: rgba(164, 182, 157, 0.12);
+  --color-accent-border: rgba(164, 182, 157, 0.25);
   --color-warning: #C5A66B;
   --color-warning-soft: rgba(197, 166, 107, 0.14);
+  --color-warning-border: rgba(197, 166, 107, 0.25);
   --color-error: #C47770;
   --color-error-soft: rgba(196, 119, 112, 0.14);
+  --color-error-border: rgba(196, 119, 112, 0.25);
   --color-success: #8FAF88;
   --color-success-soft: rgba(143, 175, 136, 0.14);
+  --color-success-border: rgba(143, 175, 136, 0.25);
 
   /* Typography */
   --font-sans: "Inter", "Segoe UI", "Noto Sans", system-ui, -apple-system, sans-serif;

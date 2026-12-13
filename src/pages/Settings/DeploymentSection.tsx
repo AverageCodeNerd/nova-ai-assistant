@@ -382,7 +382,7 @@ export function DeploymentSection() {
         allowlists, request-size and auth-rate limits, and TLS for non-loopback binds. Task
         permissions, approvals, privacy consent, and delegation limits are never widened by API access.
       </div>
-      {error && <div className="settings-hint" style={{ color: "var(--danger, #ef4444)" }}>{error}</div>}
+      {error && <div className="settings-hint" style={{ color: "var(--color-error)" }}>{error}</div>}
     </section>
   );
 }

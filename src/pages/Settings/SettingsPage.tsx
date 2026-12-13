@@ -26,14 +26,16 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Toggle } from "@/components/ui/Toggle";
-import { Activity, CalendarClock, Cloud, Cpu, FolderOpen, Network, Radar, Shield, ShieldCheck, Sparkles, Palette, Sliders } from "lucide-react";
+import { Activity, CalendarClock, Cloud, Cpu, Download, FolderOpen, Network, Radar, Shield, ShieldCheck, Sparkles, Palette, Sliders } from "lucide-react";
 import { SchedulerSection } from "@/pages/Settings/SchedulerSection";
 import { MonitorSection } from "@/pages/Settings/MonitorSection";
 import { PrivacySection } from "@/pages/Settings/PrivacySection";
 import { ProvidersSection } from "@/pages/Settings/ProvidersSection";
+import { UpdatesSection } from "@/pages/Settings/UpdatesSection";
 import { ImprovementSection } from "@/pages/Settings/ImprovementSection";
 import { IntelligenceSection } from "@/pages/Settings/IntelligenceSection";
 import { DeploymentSection } from "@/pages/Settings/DeploymentSection";
+import { AppearanceSection } from "@/pages/Settings/AppearanceSection";
 import "./SettingsPage.css";
 
 const CAPABILITY_LABELS: Record<CapabilityKey, { label: string; desc: string }> = {
@@ -93,7 +95,6 @@ export function SettingsPage() {
   const [backupRetention, setBackupRetention] = useState("10");
   const [memorySaving, setMemorySaving] = useState(false);
   const [memoryError, setMemoryError] = useState("");
-  const [theme, setTheme] = useState("dark");
   const [permissions, setPermissions] = useState({
     fileWrite: true,
     network: false,
@@ -216,6 +217,7 @@ export function SettingsPage() {
         <SettingsNavItem icon={<Network size={14} />} label="Intelligence" active={activeNav === "Intelligence"} onClick={() => scrollTo("sec-intelligence", "Intelligence")} />
         <SettingsNavItem icon={<Shield size={14} />} label="Permissions" active={activeNav === "Permissions"} onClick={() => scrollTo("sec-permissions", "Permissions")} />
         <SettingsNavItem icon={<Palette size={14} />} label="Appearance" active={activeNav === "Appearance"} onClick={() => scrollTo("sec-appearance", "Appearance")} />
+        <SettingsNavItem icon={<Download size={14} />} label="Updates" active={activeNav === "Updates"} onClick={() => scrollTo("sec-updates", "Updates")} />
         <SettingsNavItem icon={<Sliders size={14} />} label="Agent" active={activeNav === "Agent"} onClick={() => scrollTo("sec-agent", "Agent")} />
       </div>
 
@@ -428,13 +430,9 @@ export function SettingsPage() {
           <ToggleRow label="Shell execution" desc="Allow agent to run shell commands." checked={permissions.shell} onChange={(v) => setPermissions((p) => ({ ...p, shell: v }))} />
         </section>
 
-        <section className="settings-section" id="sec-appearance">
-          <h2 className="settings-section-title">Appearance</h2>
-          <Select label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-          </Select>
-        </section>
+        <AppearanceSection />
+
+        <UpdatesSection />
 
         <section className="settings-section" id="sec-agent">
           <h2 className="settings-section-title">Agent configuration</h2>

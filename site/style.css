@@ -334,6 +334,43 @@ h3 {
   gap: 16px;
 }
 
+/* Full-width card with a strip of the app's colour themes. */
+.card-wide {
+  grid-column: 1 / -1;
+}
+
+.swatches {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--sw-bg);
+  color: var(--sw-text);
+  border: 1px solid color-mix(in srgb, var(--sw-text) 18%, transparent);
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.swatch::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sw-accent);
+}
+
+
 .card {
   padding: 22px;
   border: 1px solid var(--border);

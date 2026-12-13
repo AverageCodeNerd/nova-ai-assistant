@@ -1,6 +1,6 @@
 [package]
 name = "nova-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "NOVA desktop interface"
 authors = ["Nova"]
 edition = "2021"
@@ -27,6 +27,7 @@ http-body-util = "0.1"
 tokio-stream = "0.1"
 tokio = { version = "1", features = ["sync", "rt", "macros"] }
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 
 [features]
 default = ["custom-protocol"]

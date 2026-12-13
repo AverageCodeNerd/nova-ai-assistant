@@ -19,6 +19,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 - **Opt-in automation**: schedules, file/Git monitors, notifications, and a one-click pause.
 - **Desktop or server**: embedded engine by default; optional headless server with TLS and per-client tokens.
 - **Startup check**: on launch, NOVA confirms the engine, data folders, Ollama, and models are ready.
+- **Colour themes**: 20 light and dark themes (including high-contrast ones) in Settings → Appearance, or **Match system** to follow your computer's light/dark setting. See [docs/design/themes.md](docs/design/themes.md).
 
 ## Getting started
 
@@ -39,6 +40,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 This is an early, experimental release. Expect rough edges and keep backups of anything important.
 
 - Installers are not code-signed yet; Windows SmartScreen will warn.
+- From 0.2.0, NOVA updates itself from inside the app (signed updates from GitHub Releases); see `docs/releasing.md`.
 - Linux has run natively on Arch Linux with Hyprland. KDE Plasma, GNOME, X11, portal and clipboard behaviour are **not fully tested**.
 - Windows builds come from CI and have had less hands-on testing in this beta.
 - Linux compatibility work L0–L6 is implemented (see `docs/linux-compatibility-report.md` for evidence and open items); distribution packaging beyond the CI installers and full Linux validation (L7–L10) are not finished.
@@ -47,6 +49,7 @@ This is an early, experimental release. Expect rough edges and keep backups of a
 
 - `docs/installation.md`: install, first launch, headless server, remote access, Linux per-user install.
 - `docs/security.md`: security model.
+- `docs/releasing.md`: releases, the update signing key, and how in-app updates work.
 - `docs/api.md`: developer API.
 - `docs/linux-compatibility-report.md`: Linux audit, changes, test evidence, and limitations.
 

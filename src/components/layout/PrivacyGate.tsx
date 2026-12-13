@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { useAgent } from "@/state/AgentContext";
 import { usePrivacy } from "@/state/PrivacyContext";
+import { useUpdates } from "@/state/UpdateContext";
+import { isDesktopRuntime } from "@/services/novaTransport";
 import {
   choicesFromStatus,
   type ConsentChoicesPayload,
@@ -18,6 +20,8 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
       categories: [],
     })
   );
+  const { enabled: updatesEnabled, setEnabled: setUpdatesEnabled } = useUpdates();
+  const [updates, setUpdates] = useState(updatesEnabled);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +36,7 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
     setSaving(true);
     setError(null);
     try {
+      setUpdatesEnabled(updates);
       await setup(choices);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save privacy choices");
@@ -160,6 +165,18 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
               label="Share memories with cloud models consent"
             />
           </label>
+          {isDesktopRuntime() && (
+            <label className="privacy-gate-row">
+              <div>
+                <div className="privacy-gate-label">Check for updates (default on)</div>
+                <div className="privacy-gate-desc">
+                  At start-up and once a day, NOVA downloads a small version file from GitHub so it can
+                  offer updates. Nothing about you is sent, and nothing installs without your click.
+                </div>
+              </div>
+              <Toggle checked={updates} onChange={setUpdates} label="Check for updates automatically" />
+            </label>
+          )}
         </div>
 
         {error && <div className="privacy-gate-error">{error}</div>}

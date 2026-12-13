@@ -11,6 +11,9 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { PrivacyGate } from "@/components/layout/PrivacyGate";
 import { StartupGate } from "@/components/layout/StartupGate";
+import { UpdateBanner } from "@/components/layout/UpdateBanner";
+import { UpdateProvider } from "@/state/UpdateContext";
+import { ThemeProvider } from "@/state/ThemeContext";
 import { ChatPage } from "@/pages/Chat/ChatPage";
 import { TasksPage } from "@/pages/Tasks/TasksPage";
 import { MemoryPage } from "@/pages/Memory/MemoryPage";
@@ -47,6 +50,7 @@ function Shell() {
           <Sidebar />
           <div className="app-main">
             <TopBar />
+            <UpdateBanner />
             <main className="app-content">
               <Workspace />
             </main>
@@ -59,10 +63,12 @@ function Shell() {
 
 export default function App() {
   return (
+    <ThemeProvider>
     <AppProvider>
       <AgentProvider>
         <AutomationProvider>
           <PrivacyProvider>
+            <UpdateProvider>
             <ImprovementProvider>
               <IntelligenceProvider>
                 <SchedulerProvider>
@@ -74,9 +80,11 @@ export default function App() {
                 </SchedulerProvider>
               </IntelligenceProvider>
             </ImprovementProvider>
+            </UpdateProvider>
           </PrivacyProvider>
         </AutomationProvider>
       </AgentProvider>
     </AppProvider>
+    </ThemeProvider>
   );
 }

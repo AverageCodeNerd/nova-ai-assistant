@@ -9,6 +9,7 @@
 - Non-loopback binds require `server.allow_remote = true` plus a valid TLS certificate and private key. Startup fails otherwise. Plaintext remote servers are not possible.
 - Relative TLS certificate/key, credential-store, and engine-config paths resolve from the directory containing `nova-server.toml`, not the process working directory. Explicit `--config` paths are required for CLI credential commands.
 - Optional cloud model providers (Anthropic, OpenAI, OpenAI-compatible services) are off by default. The **engine**, not the webview, contacts them, over HTTPS with the shared rustls policy (plain HTTP only for a loopback service such as LM Studio). They are used only when the `cloud_models` consent is on, the provider is enabled, and the chosen model id names that provider; there is no fallback in either direction. See `docs/design/cloud-providers.md`.
+- The desktop app checks GitHub Releases for a signed `latest.json` at start-up and at most daily (switchable on the first-run screen and in Settings → Updates). Updates are verified against the public key in `tauri.conf.json` before installing and install only after a click. See `docs/releasing.md`.
 - NOVA makes no firewall changes, no router/UPnP configuration, and installs no persistent Windows service automatically.
 
 ## Credentials

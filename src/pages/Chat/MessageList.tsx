@@ -2,7 +2,7 @@ import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { PrismLight as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { oneDark, oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";
 import bash from "react-syntax-highlighter/dist/esm/languages/prism/bash";
 import css from "react-syntax-highlighter/dist/esm/languages/prism/css";
 import diff from "react-syntax-highlighter/dist/esm/languages/prism/diff";
@@ -19,6 +19,7 @@ import yaml from "react-syntax-highlighter/dist/esm/languages/prism/yaml";
 import type { ChatMessage } from "@/types/chat";
 import { User, Bot, Wrench, BookOpen, Sparkles } from "lucide-react";
 import "./MessageList.css";
+import { useTheme } from "@/state/ThemeContext";
 
 // PrismLight ships no grammars; register only common ones (plus aliases) to
 // keep the bundle small. Unregistered languages render as plain text.
@@ -76,6 +77,7 @@ export function MessageList({ messages, isStreaming }: Props) {
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
+  const codeStyle = useTheme().theme.mode === "light" ? oneLight : oneDark;
   return (
     <div className={`message ${isUser ? "message-user" : "message-assistant"}`}>
       <div className="message-avatar">
@@ -105,7 +107,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
                   const code = String(children).replace(/\n$/, "");
                   if (match) {
                     return (
-                      <SyntaxHighlighter style={oneDark} language={match[1]} PreTag="div">
+                      <SyntaxHighlighter style={codeStyle} language={match[1]} PreTag="div">
                         {code}
                       </SyntaxHighlighter>
                     );

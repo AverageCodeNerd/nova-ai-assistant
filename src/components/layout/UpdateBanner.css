@@ -1,0 +1,39 @@
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--color-success-soft, var(--color-surface));
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-size: var(--fs-meta);
+}
+
+.update-banner-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.update-banner-text span {
+  color: var(--color-text-secondary);
+}
+
+.update-banner-text .update-banner-error {
+  flex-basis: 100%;
+  color: var(--color-error);
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.update-banner-link {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-meta);
+}

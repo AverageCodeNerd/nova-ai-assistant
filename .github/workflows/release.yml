@@ -1,6 +1,16 @@
 # Build NOVA desktop installers for Linux and Windows when a version tag is
-# pushed (for example v0.1.0-beta.1). The release is created as a DRAFT
-# pre-release: review the files, then publish it by hand on GitHub.
+# pushed. Tags must be plain versions (v0.2.0, v0.2.1, ...): the app version
+# is taken from the tag, and Windows .msi installers reject "-beta" suffixes.
+#
+# The release is created as a DRAFT: review the files, then publish it by
+# hand on GitHub. Releases are not marked as pre-releases, because the
+# in-app updater reads `releases/latest/download/latest.json` and GitHub's
+# "latest" skips pre-releases and drafts. So nobody is offered an update
+# until you click Publish.
+#
+# Update files are signed with NOVA's update key. Repository secrets:
+#   TAURI_SIGNING_PRIVATE_KEY           contents of the private key file
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
 name: Release
 
 on:
@@ -53,13 +63,42 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
       - run: npm ci
+      - name: Set the app version from the tag
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag '$GITHUB_REF_NAME' must look like v1.2.3 (no suffix): the updater and .msi need a plain version." >&2
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const path = "src-tauri/tauri.conf.json";
+            const conf = JSON.parse(fs.readFileSync(path, "utf8"));
+            conf.version = process.argv[1];
+            fs.writeFileSync(path, JSON.stringify(conf, null, 2) + "\n");
+          ' "$version"
+          echo "Building NOVA $version"
+      - name: Check the update signing key is configured
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Missing repository secret TAURI_SIGNING_PRIVATE_KEY: update files cannot be signed." >&2
+            exit 1
+          fi
       - id: tauri
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "NOVA ${{ github.ref_name }} (public beta)"
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
           releaseBody: |
             Experimental public beta of NOVA, a local-first AI assistant.
 
@@ -68,12 +107,14 @@ jobs:
             - Installers are not code-signed; Windows SmartScreen will warn. Choose "More info" → "Run anyway" only if you trust this release.
             - Windows: download `NovaInstaller.exe` (the `.msi` is an alternative installer).
             - Linux: `.deb` for Debian/Ubuntu, `.rpm` for Fedora, `.AppImage` for other distributions.
+            - Already running NOVA 0.2.0 or newer? You do not need to download anything: NOVA offers this update inside the app.
 
             Known limitations are listed on the website and in `docs/linux-compatibility-report.md`. Please report problems in Issues.
           releaseDraft: true
-          prerelease: true
-      # Give the Windows setup program a friendly download name.
-      - name: Rename Windows installer to NovaInstaller.exe
+          prerelease: false
+      # Add the Windows setup program under a friendly download name. It is a
+      # copy: the updater's latest.json points at the original file name.
+      - name: Add NovaInstaller.exe
         if: matrix.platform == 'windows-latest'
         shell: bash
         env:
@@ -86,4 +127,10 @@ jobs:
             echo "No *-setup.exe asset found on release $RELEASE_ID" >&2
             exit 1
           fi
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" -f name=NovaInstaller.exe
+          gh api -H "Accept: application/octet-stream" \
+            "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > NovaInstaller.exe
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @NovaInstaller.exe \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=NovaInstaller.exe" > /dev/null
