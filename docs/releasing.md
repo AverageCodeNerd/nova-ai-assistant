@@ -22,7 +22,9 @@ engine cleanly, installs, and restarts.
    Linux (`.deb`, `.rpm`, AppImage) and Windows (NSIS `.exe`, `.msi`)
    installers and uploads them with their `.sig` files and `latest.json` to a
    **draft** release. `NovaInstaller.exe` is added as a copy of the NSIS
-   installer; `latest.json` points at the original file name.
+   installer; `latest.json` points at the original file name. A last job
+   repackages the `.deb` as an Arch package (`packaging/arch/PKGBUILD`) and
+   adds the `.pkg.tar.zst` to the same draft.
 3. Review the draft, then click **Publish release**. Only then does
    `releases/latest/download/latest.json` change, so no one is offered an
    update before you publish. Releases are not marked as pre-releases, because
@@ -54,6 +56,12 @@ ask users to reinstall by hand.
 | Windows `NovaInstaller.exe` / NSIS | NOVA stops its engine, the installer runs in passive mode, NOVA opens again |
 | AppImage | The AppImage file is replaced, then NOVA restarts |
 | `.deb` / `.rpm` | The system asks for an administrator password (`pkexec`), the package is installed, then NOVA restarts. Cancelling leaves NOVA unchanged |
+| Arch `.pkg.tar.zst` | Updated by hand: NOVA says a new version is out and links to the website's downloads; install the new package with `sudo pacman -U` |
+| Source build (`scripts/install-linux-user.sh`) | Updated by hand: `git pull` and run the script again. NOVA does not replace a source build with the AppImage |
+
+The website's download picker (`site/index.html`, `#download`) asks the GitHub
+API for the latest release and links each button to its file; if that fails,
+the buttons open the releases page.
 
 Versions before 0.2.0 have no updater and must install 0.2.0 by hand once.
 

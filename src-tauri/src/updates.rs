@@ -18,7 +18,8 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
     pub date: Option<String>,
     /// How this copy of NOVA was installed: `windows`, `appimage`, `deb`,
-    /// `rpm`, or `other`. The UI uses it to explain what will happen.
+    /// `rpm`, `arch`, or `other`. The UI uses it to explain what will happen;
+    /// `arch` and `other` are updated by hand (see [`can_self_install`]).
     pub install_kind: &'static str,
 }
 
@@ -36,17 +37,50 @@ pub fn install_kind() -> &'static str {
         return "windows";
     }
     if cfg!(target_os = "linux") {
-        if std::env::var_os("APPIMAGE").is_some() {
-            return "appimage";
-        }
-        return match tauri::utils::platform::bundle_type() {
-            Some(tauri::utils::config::BundleType::Deb) => "deb",
-            Some(tauri::utils::config::BundleType::Rpm) => "rpm",
-            Some(tauri::utils::config::BundleType::AppImage) => "appimage",
-            _ => "other",
-        };
+        let in_usr = std::env::current_exe()
+            .map(|exe| exe.starts_with("/usr"))
+            .unwrap_or(false);
+        return linux_install_kind(
+            std::env::var_os("APPIMAGE").is_some(),
+            tauri::utils::platform::bundle_type(),
+            in_usr,
+            std::path::Path::new("/usr/bin/pacman").exists(),
+        );
     }
     "other"
+}
+
+/// The Linux part of [`install_kind`], kept pure so it can be tested.
+///
+/// The Arch package repackages the release `.deb`, so its binary still says
+/// "deb". A copy under `/usr` on a system with pacman is that package: pacman
+/// owns its files, and `dpkg` is not there to install an update.
+fn linux_install_kind(
+    appimage: bool,
+    bundle: Option<tauri::utils::config::BundleType>,
+    exe_in_usr: bool,
+    has_pacman: bool,
+) -> &'static str {
+    use tauri::utils::config::BundleType;
+    if appimage {
+        return "appimage";
+    }
+    if exe_in_usr && has_pacman {
+        return "arch";
+    }
+    match bundle {
+        Some(BundleType::Deb) => "deb",
+        Some(BundleType::Rpm) => "rpm",
+        Some(BundleType::AppImage) => "appimage",
+        _ => "other",
+    }
+}
+
+/// Whether NOVA can install an update itself. Arch packages are owned by
+/// pacman, and source builds are not an installer format: the updater would
+/// otherwise replace the running program with the AppImage.
+pub fn can_self_install(kind: &str) -> bool {
+    !matches!(kind, "arch" | "other")
 }
 
 fn updater_error(error: impl std::fmt::Display) -> String {
@@ -82,6 +116,9 @@ pub async fn nova_update_install(
     app: AppHandle,
     channel: Channel<UpdateProgress>,
 ) -> Result<(), String> {
+    if !can_self_install(install_kind()) {
+        return Err("This copy of NOVA is updated by hand: download the new version from the website, or update it the way you installed it.".to_string());
+    }
     let update = app
         .updater()
         .map_err(updater_error)?
@@ -125,5 +162,31 @@ pub async fn nova_update_install(
 async fn stop_engine(app: &AppHandle) {
     if let Some(runtime) = app.try_state::<DesktopRuntime>() {
         runtime.engine.shutdown_now().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::utils::config::BundleType;
+
+    #[test]
+    fn linux_install_kinds() {
+        assert_eq!(linux_install_kind(true, Some(BundleType::Deb), true, true), "appimage");
+        assert_eq!(linux_install_kind(false, Some(BundleType::Deb), true, true), "arch");
+        assert_eq!(linux_install_kind(false, Some(BundleType::Deb), true, false), "deb");
+        assert_eq!(linux_install_kind(false, Some(BundleType::Rpm), true, false), "rpm");
+        // A source build in the home folder on Arch is not the Arch package.
+        assert_eq!(linux_install_kind(false, None, false, true), "other");
+        assert_eq!(linux_install_kind(false, None, false, false), "other");
+    }
+
+    #[test]
+    fn manual_kinds_never_self_install() {
+        for kind in ["windows", "appimage", "deb", "rpm"] {
+            assert!(can_self_install(kind), "{kind}");
+        }
+        assert!(!can_self_install("arch"));
+        assert!(!can_self_install("other"));
     }
 }

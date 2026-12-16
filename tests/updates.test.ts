@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   CHECK_INTERVAL_MS,
   dismissVersion,
+  canSelfInstall,
   installNote,
   isDismissed,
   lastUpdateCheck,
@@ -56,7 +57,8 @@ test("install notes explain what happens per install type", () => {
   assert.match(installNote("appimage"), /AppImage/);
   assert.match(installNote("deb"), /password/);
   assert.match(installNote("rpm"), /password/);
-  assert.match(installNote("other"), /restart/);
+  assert.match(installNote("arch"), /pacman/);
+  assert.match(installNote("other"), /source/);
 });
 
 test("progress and errors are readable", () => {
@@ -68,4 +70,10 @@ test("progress and errors are readable", () => {
   assert.match(updateErrorMessage("install failed: PackageInstallFailed"), /NOVA is unchanged/);
   assert.equal(updateErrorMessage("download failed: timeout"), "download failed: timeout");
   assert.equal(updateErrorMessage(undefined), "The update failed.");
+});
+
+test("Arch packages and source builds are updated by hand", () => {
+  for (const kind of ["windows", "appimage", "deb", "rpm"] as const) assert.equal(canSelfInstall(kind), true);
+  assert.equal(canSelfInstall("arch"), false);
+  assert.equal(canSelfInstall("other"), false);
 });

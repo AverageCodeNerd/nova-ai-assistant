@@ -1,0 +1,27 @@
+# Arch Linux package for NOVA, built from the release's .deb so Arch gets the
+# same binary as every other Linux download. The release workflow fills in
+# pkgver and the checksum and attaches the built package to the release.
+#
+# To build it yourself: set pkgver to a released version, then run
+#   updpkgsums && makepkg -si
+#
+# NOVA installed this way is updated with pacman (download the new package and
+# run `sudo pacman -U` on it), not by NOVA's in-app updater.
+pkgname=nova-desktop
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="NOVA, a private AI assistant that runs on your own computer"
+arch=('x86_64')
+url="https://github.com/AverageCodeNerd/nova-ai-assistant"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3')
+optdepends=('ollama: run local models')
+options=('!strip' '!debug')
+source=("https://github.com/AverageCodeNerd/nova-ai-assistant/releases/download/v${pkgver}/nova-desktop_${pkgver}_amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+  bsdtar -xOf "nova-desktop_${pkgver}_amd64.deb" 'data.tar*' | bsdtar -xf - -C "$pkgdir"
+  # Directories from the .deb come with 0755; keep pacman's defaults.
+  find "$pkgdir" -type d -exec chmod 755 {} +
+}

@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
-import { installNote, lastUpdateCheck, progressText } from "@/services/updates";
+import { DOWNLOAD_URL, canSelfInstall, installNote, lastUpdateCheck, progressText } from "@/services/updates";
 import { useUpdates } from "@/state/UpdateContext";
 
 export function UpdatesSection() {
@@ -62,7 +62,11 @@ export function UpdatesSection() {
           <div className="settings-row-desc">{statusText}</div>
           {status === "available" && error && <div className="settings-row-desc providers-message-error">{error}</div>}
         </div>
-        {status === "available" ? (
+        {status === "available" && update && !canSelfInstall(update.install_kind) ? (
+          <a className="btn btn-primary btn-sm" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+            Download
+          </a>
+        ) : status === "available" ? (
           <Button variant="primary" size="sm" onClick={() => void install()}>
             Install and restart
           </Button>

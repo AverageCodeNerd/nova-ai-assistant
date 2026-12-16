@@ -4,7 +4,10 @@
  * installs, and restarts. This module holds the UI rules and the calls.
  */
 
-export type InstallKind = "windows" | "appimage" | "deb" | "rpm" | "other";
+export type InstallKind = "windows" | "appimage" | "deb" | "rpm" | "arch" | "other";
+
+/** The website's download picker, for copies that are updated by hand. */
+export const DOWNLOAD_URL = "https://averagecodenerd.github.io/nova-ai-assistant/#download";
 
 export interface UpdateInfo {
   version: string;
@@ -83,9 +86,16 @@ export function installNote(kind: InstallKind): string {
     case "deb":
     case "rpm":
       return "Your system will ask for your password to install the package, then NOVA restarts.";
+    case "arch":
+      return "This copy was installed with pacman: download the new Arch package and install it with pacman -U.";
     default:
-      return "NOVA will install the update and restart.";
+      return "This copy was built from source: pull the latest code and run scripts/install-linux-user.sh again, or download an installer.";
   }
+}
+
+/** Arch packages and source builds are updated by hand, not by NOVA itself. */
+export function canSelfInstall(kind: InstallKind): boolean {
+  return kind !== "arch" && kind !== "other";
 }
 
 const mb = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;

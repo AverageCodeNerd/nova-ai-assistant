@@ -5,7 +5,7 @@
 NOVA is a desktop app for chat, long-term memory, and planned tasks with approvals, powered by local models through [Ollama](https://ollama.com). By default everything stays on your machine, there is no telemetry, and the desktop app opens no network port. If you want, you can also connect Claude, ChatGPT, or another OpenAI-compatible service with your own API key; that is off until you turn it on.
 
 - Website: <https://averagecodenerd.github.io/nova-ai-assistant/>
-- Downloads: [Releases](https://github.com/AverageCodeNerd/nova-ai-assistant/releases) (Linux `.deb` / `.rpm` / AppImage, Windows installer)
+- Downloads: [the website](https://averagecodenerd.github.io/nova-ai-assistant/#download) or [Releases](https://github.com/AverageCodeNerd/nova-ai-assistant/releases) (Windows installer, Linux `.deb` / `.rpm` / Arch package / AppImage)
 
 ![NOVA chat answering with a local model](site/img/chat.webp)
 
@@ -40,7 +40,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 This is an early, experimental release. Expect rough edges and keep backups of anything important.
 
 - Installers are not code-signed yet; Windows SmartScreen will warn.
-- From 0.2.0, NOVA updates itself from inside the app (signed updates from GitHub Releases); see `docs/releasing.md`.
+- From 0.2.0, NOVA updates itself from inside the app (signed updates from GitHub Releases); Arch packages and source builds are updated by hand. See `docs/releasing.md`.
 - Linux has run natively on Arch Linux with Hyprland. KDE Plasma, GNOME, X11, portal and clipboard behaviour are **not fully tested**.
 - Windows builds come from CI and have had less hands-on testing in this beta.
 - Linux compatibility work L0–L6 is implemented (see `docs/linux-compatibility-report.md` for evidence and open items); distribution packaging beyond the CI installers and full Linux validation (L7–L10) are not finished.

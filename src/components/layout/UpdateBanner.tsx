@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { installNote, progressText } from "@/services/updates";
+import { DOWNLOAD_URL, canSelfInstall, installNote, progressText } from "@/services/updates";
 import { useUpdates } from "@/state/UpdateContext";
 import "./UpdateBanner.css";
 
@@ -34,9 +34,15 @@ export function UpdateBanner() {
             Later
           </Button>
         )}
-        <Button variant="primary" size="sm" disabled={installing} onClick={() => void install()}>
-          {installing ? "Updating…" : "Install and restart"}
-        </Button>
+        {canSelfInstall(update.install_kind) ? (
+          <Button variant="primary" size="sm" disabled={installing} onClick={() => void install()}>
+            {installing ? "Updating…" : "Install and restart"}
+          </Button>
+        ) : (
+          <a className="btn btn-primary btn-sm" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+            Download
+          </a>
+        )}
       </div>
     </div>
   );

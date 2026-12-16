@@ -45,6 +45,7 @@
           <nav class="topnav" aria-label="Page sections">
             <a href="#features">Features</a>
             <a href="#privacy">Privacy</a>
+            <a href="#download">Download</a>
             <a href="#start">Get started</a>
             <a href="https://github.com/AverageCodeNerd/nova-ai-assistant">GitHub</a>
           </nav>
@@ -72,12 +73,10 @@
             there is no telemetry. Want Claude or ChatGPT too? Connect them with your own API key.
           </p>
           <div class="cta">
-            <a class="btn btn-primary" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">
-              Download the beta
-            </a>
+            <a class="btn btn-primary" href="#download">Download the beta</a>
             <a class="btn" href="https://github.com/AverageCodeNerd/nova-ai-assistant">View the source</a>
           </div>
-          <p class="platforms">Linux (.deb, AppImage) · Windows (installer) · MIT licensed</p>
+          <p class="platforms">Windows · Debian/Ubuntu · Arch · Fedora · AppImage · MIT licensed</p>
         </div>
         <div class="wrap shot-hero">
           <figure class="shot">
@@ -212,7 +211,97 @@
         </div>
       </section>
 
-      <section id="start" class="section">
+      <section id="download" class="section">
+        <div class="wrap">
+          <h2>Download NOVA</h2>
+          <p class="download-lede">
+            Free and open source. Pick your system; the buttons fetch the
+            <span data-release-version>latest release</span> from GitHub.
+          </p>
+          <div class="download" data-download>
+            <div class="download-tabs" role="tablist" aria-label="Choose your system" hidden>
+              <button type="button" role="tab" id="tab-windows" aria-controls="dl-windows">Windows</button>
+              <button type="button" role="tab" id="tab-deb" aria-controls="dl-deb">Debian / Ubuntu</button>
+              <button type="button" role="tab" id="tab-arch" aria-controls="dl-arch">Arch Linux</button>
+              <button type="button" role="tab" id="tab-rpm" aria-controls="dl-rpm">Fedora</button>
+              <button type="button" role="tab" id="tab-appimage" aria-controls="dl-appimage">Other Linux</button>
+              <button type="button" role="tab" id="tab-source" aria-controls="dl-source">From source</button>
+            </div>
+
+            <div class="download-panel" id="dl-windows" role="tabpanel" aria-labelledby="tab-windows">
+              <h3>Windows 10 and 11</h3>
+              <p>Run the installer. It is not code-signed yet, so SmartScreen warns: choose “More info”, then “Run anyway”.</p>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="NovaInstaller.exe" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download NovaInstaller.exe</a>
+                <a class="btn" data-asset="\.msi$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">.msi installer</a>
+              </div>
+              <p class="download-note">NOVA updates itself from then on.</p>
+            </div>
+
+            <div class="download-panel" id="dl-deb" role="tabpanel" aria-labelledby="tab-deb">
+              <h3>Debian, Ubuntu, Linux Mint, Pop!_OS</h3>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="_amd64\.deb$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download .deb package</a>
+              </div>
+              <p>Then install it from the folder you saved it to:</p>
+              <pre><code>sudo apt install ./nova-desktop_*_amd64.deb</code></pre>
+              <p class="download-note">NOVA updates itself from then on (it asks for your password).</p>
+            </div>
+
+            <div class="download-panel" id="dl-arch" role="tabpanel" aria-labelledby="tab-arch">
+              <h3>Arch Linux, EndeavourOS, Manjaro</h3>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="\.pkg\.tar\.zst$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download Arch package</a>
+                <a class="btn" href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/packaging/arch/PKGBUILD">PKGBUILD</a>
+              </div>
+              <p>Then install it from the folder you saved it to:</p>
+              <pre><code>sudo pacman -U nova-desktop-*-x86_64.pkg.tar.zst</code></pre>
+              <p class="download-note">pacman owns the files, so update the same way: NOVA tells you when a new version is out.</p>
+            </div>
+
+            <div class="download-panel" id="dl-rpm" role="tabpanel" aria-labelledby="tab-rpm">
+              <h3>Fedora, openSUSE</h3>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="\.x86_64\.rpm$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download .rpm package</a>
+              </div>
+              <p>Then install it from the folder you saved it to:</p>
+              <pre><code>sudo dnf install ./nova-desktop-*.x86_64.rpm</code></pre>
+              <p class="download-note">NOVA updates itself from then on (it asks for your password).</p>
+            </div>
+
+            <div class="download-panel" id="dl-appimage" role="tabpanel" aria-labelledby="tab-appimage">
+              <h3>Any other Linux (AppImage)</h3>
+              <p>One file that runs without installing.</p>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="\.AppImage$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download AppImage</a>
+              </div>
+              <pre><code>chmod +x nova-desktop_*_amd64.AppImage
+./nova-desktop_*_amd64.AppImage</code></pre>
+              <p class="download-note">NOVA updates itself from then on.</p>
+            </div>
+
+            <div class="download-panel" id="dl-source" role="tabpanel" aria-labelledby="tab-source">
+              <h3>Build from source (Linux)</h3>
+              <p>
+                Needs Node.js, Rust and the
+                <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/installation.md#linux-desktop-build-prerequisites-source-build">WebKitGTK build libraries</a>.
+                Installs into your home folder; no root needed.
+              </p>
+              <pre><code>git clone https://github.com/AverageCodeNerd/nova-ai-assistant
+cd nova-ai-assistant
+npm ci
+scripts/install-linux-user.sh</code></pre>
+              <p class="download-note">To update, run <code>git pull</code> and the install script again.</p>
+            </div>
+          </div>
+          <p class="download-all">
+            All files and release notes are on the
+            <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">GitHub releases page</a>.
+          </p>
+        </div>
+      </section>
+
+      <section id="start" class="section section-alt">
         <div class="wrap">
           <h2>Get started</h2>
           <ol class="steps">
@@ -224,15 +313,9 @@
             <li>
               <h3>Download NOVA</h3>
               <p>
-                Grab the installer for your system from the
-                <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">releases page</a>.
-                On Linux you can also build and install from source (needs Node.js, Rust and the
-                <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/installation.md#linux-desktop-build-prerequisites-source-build">WebKitGTK build libraries</a>):
+                Pick your system in <a href="#download">Download</a> above: Windows, Debian/Ubuntu, Arch,
+                Fedora, an AppImage, or build it from source.
               </p>
-              <pre><code>git clone https://github.com/AverageCodeNerd/nova-ai-assistant
-cd nova-ai-assistant
-npm ci
-scripts/install-linux-user.sh</code></pre>
             </li>
             <li>
               <h3>Launch it</h3>
@@ -245,7 +328,7 @@ scripts/install-linux-user.sh</code></pre>
         </div>
       </section>
 
-      <section class="section section-alt">
+      <section class="section">
         <div class="wrap">
           <h2>Beta: what to expect</h2>
           <div class="notice">
@@ -310,6 +393,74 @@ scripts/install-linux-user.sh</code></pre>
           });
         }
         label();
+      })();
+    </script>
+    <script>
+      // Download picker. Without JavaScript every option is listed and each
+      // button opens the latest release on GitHub. With it, the options become
+      // tabs (Windows or Linux picked from the browser, which stays on this
+      // page) and the buttons link straight to the files of the latest release.
+      (function () {
+        var box = document.querySelector("[data-download]");
+        if (!box) return;
+        var tabs = Array.prototype.slice.call(box.querySelectorAll('[role="tab"]'));
+        var panels = tabs.map(function (tab) {
+          return document.getElementById(tab.getAttribute("aria-controls"));
+        });
+        function select(index, focus) {
+          tabs.forEach(function (tab, i) {
+            var on = i === index;
+            tab.setAttribute("aria-selected", on ? "true" : "false");
+            tab.tabIndex = on ? 0 : -1;
+            panels[i].hidden = !on;
+          });
+          if (focus) tabs[index].focus();
+        }
+        tabs.forEach(function (tab, i) {
+          tab.addEventListener("click", function () {
+            select(i, false);
+          });
+          tab.addEventListener("keydown", function (event) {
+            var next = null;
+            if (event.key === "ArrowRight") next = (i + 1) % tabs.length;
+            if (event.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+            if (event.key === "Home") next = 0;
+            if (event.key === "End") next = tabs.length - 1;
+            if (next === null) return;
+            event.preventDefault();
+            select(next, true);
+          });
+        });
+        box.querySelector('[role="tablist"]').hidden = false;
+        box.classList.add("is-tabs");
+        select(/Windows/i.test(navigator.userAgent) ? 0 : 1, false);
+
+        // Point the buttons at the latest release's files. If GitHub cannot be
+        // reached they keep linking to the releases page.
+        if (!window.fetch) return;
+        fetch("https://api.github.com/repos/AverageCodeNerd/nova-ai-assistant/releases/latest", {
+          headers: { Accept: "application/vnd.github+json" },
+        })
+          .then(function (response) {
+            return response.ok ? response.json() : null;
+          })
+          .then(function (release) {
+            if (!release || !release.assets) return;
+            box.querySelectorAll("[data-asset]").forEach(function (link) {
+              var pattern = link.getAttribute("data-asset");
+              var match = release.assets.filter(function (asset) {
+                return pattern === asset.name || new RegExp(pattern).test(asset.name);
+              })[0];
+              if (!match) return;
+              link.href = match.browser_download_url;
+              var mb = Math.max(1, Math.round(match.size / 1048576));
+              link.title = match.name + " (" + mb + " MB)";
+            });
+            document.querySelectorAll("[data-release-version]").forEach(function (el) {
+              el.textContent = "latest release (" + release.tag_name + ")";
+            });
+          })
+          .catch(function () {});
       })();
     </script>
   </body>

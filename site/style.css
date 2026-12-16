@@ -516,3 +516,86 @@ pre {
 .footer a {
   color: var(--muted);
 }
+
+/* Download picker. Without JavaScript all panels show one after another. */
+.download-lede {
+  margin: -12px 0 24px;
+  color: var(--text-2);
+}
+
+.download {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.download-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.download-tabs[hidden] {
+  display: none;
+}
+
+.download-tabs button {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.download-tabs button:hover {
+  color: var(--text);
+  background: var(--bg-alt);
+}
+
+.download-tabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.download-panel {
+  padding: 24px;
+}
+
+.download:not(.is-tabs) .download-panel + .download-panel {
+  border-top: 1px solid var(--border);
+}
+
+.download-panel p {
+  margin: 0 0 12px;
+  color: var(--text-2);
+}
+
+.download-panel pre {
+  margin: 0 0 12px;
+}
+
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+
+.download-panel .download-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.download-all {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}

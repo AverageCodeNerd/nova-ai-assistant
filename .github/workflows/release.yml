@@ -106,8 +106,9 @@ jobs:
             - You need [Ollama](https://ollama.com/download) and at least one model, for example `ollama pull qwen2.5:7b`.
             - Installers are not code-signed; Windows SmartScreen will warn. Choose "More info" → "Run anyway" only if you trust this release.
             - Windows: download `NovaInstaller.exe` (the `.msi` is an alternative installer).
-            - Linux: `.deb` for Debian/Ubuntu, `.rpm` for Fedora, `.AppImage` for other distributions.
-            - Already running NOVA 0.2.0 or newer? You do not need to download anything: NOVA offers this update inside the app.
+            - Linux: `.deb` for Debian/Ubuntu, `.rpm` for Fedora, `.pkg.tar.zst` for Arch (`sudo pacman -U` it), `.AppImage` for other distributions.
+            - Already running NOVA 0.2.0 or newer? NOVA offers this update inside the app. Arch packages and source builds are updated by hand.
+            - All downloads, with install commands: https://averagecodenerd.github.io/nova-ai-assistant/#download
 
             Known limitations are listed on the website and in `docs/linux-compatibility-report.md`. Please report problems in Issues.
           releaseDraft: true
@@ -134,3 +135,30 @@ jobs:
             -H "Content-Type: application/octet-stream" \
             --data-binary @NovaInstaller.exe \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=NovaInstaller.exe" > /dev/null
+
+  # Arch Linux package: repackages the release's .deb (packaging/arch/PKGBUILD)
+  # and attaches it to the same draft release. Arch installs are updated with
+  # pacman, not by the in-app updater, so latest.json does not list it.
+  arch:
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          pacman -Syu --noconfirm --needed github-cli
+          version="${TAG#v}"
+          useradd -m builder
+          install -d -o builder /home/builder/pkg
+          cp packaging/arch/PKGBUILD /home/builder/pkg/
+          cd /home/builder/pkg
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "nova-desktop_${version}_amd64.deb"
+          sum=$(sha256sum "nova-desktop_${version}_amd64.deb" | cut -d' ' -f1)
+          sed -i -e "s/^pkgver=.*/pkgver=${version}/" -e "s/^sha256sums=.*/sha256sums=('${sum}')/" PKGBUILD
+          chown -R builder .
+          su builder -c "PACKAGER='NOVA release workflow' makepkg --nodeps"
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber nova-desktop-"${version}"-1-x86_64.pkg.tar.zst

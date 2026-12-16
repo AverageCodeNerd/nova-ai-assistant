@@ -124,7 +124,7 @@ If the credential lacks the `clients` permission, client records and management 
 
 - Use **Settings → Memory → Backup** to create a backup and **Restore** to recover. Memory uses SQLite with WAL and a transactional schema migration.
 - Stop NOVA before copying data directories manually. The lock file in each directory is released only when the process exits.
-- Desktop 0.2.0 and newer update themselves: when a new version is published, NOVA shows "NOVA x.y.z is available" with **Install and restart**, and **Settings → Updates** has **Check now** and the automatic-check switch. `.deb`/`.rpm` installs ask for an administrator password. See `docs/releasing.md`.
+- Desktop 0.2.0 and newer update themselves: when a new version is published, NOVA shows "NOVA x.y.z is available" with **Install and restart**, and **Settings → Updates** has **Check now** and the automatic-check switch. `.deb`/`.rpm` installs ask for an administrator password. Arch packages and source builds are updated by hand (NOVA still tells you about new versions). See `docs/releasing.md`.
 - Older desktop versions and the headless server update by replacing the executable or installing the new package. Config files and data directories are independent of the binary.
 
 ## Uninstall
