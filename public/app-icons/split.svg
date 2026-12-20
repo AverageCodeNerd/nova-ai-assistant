@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Rounded strokes; the diagonal breaks in the middle around a spark. -->
+  <defs>
+    <filter id="spark" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0B0F0D"/>
+  <g stroke="#EEF8F1" stroke-width="58" stroke-linecap="round" fill="none">
+    <path d="M152 140V372"/>
+    <path d="M360 140V372"/>
+    <path d="M152 140L218 226"/>
+    <path d="M294 286L360 372"/>
+  </g>
+  <path filter="url(#spark)" fill="#7CFFA6" transform="translate(256 256)"
+        d="M0-38C4-8 8-4 38 0C8 4 4 8 0 38C-4 8-8 4-38 0C-8-4-4-8 0-38Z"/>
+</svg>

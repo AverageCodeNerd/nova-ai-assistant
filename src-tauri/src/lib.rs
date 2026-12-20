@@ -12,6 +12,7 @@ use tauri::{ipc::Channel, Manager, WindowEvent};
 use tokio::sync::{oneshot, Mutex};
 use tower::ServiceExt;
 
+mod app_icon;
 mod updates;
 
 struct DesktopRuntime {
@@ -263,7 +264,8 @@ pub fn run() {
             pick_memory_directory,
             copy_text_to_clipboard,
             updates::nova_update_check,
-            updates::nova_update_install
+            updates::nova_update_install,
+            app_icon::nova_set_app_icon
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

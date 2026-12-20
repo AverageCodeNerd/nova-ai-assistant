@@ -17,6 +17,7 @@ import {
   type StartupReport,
 } from "@/services/startupChecks";
 import "./StartupGate.css";
+import { AppLogo } from "@/components/ui/AppLogo";
 
 type Phase =
   | { kind: "checking" }
@@ -115,7 +116,7 @@ export function StartupGate({ children }: { children: React.ReactNode }) {
     <div className="startup-gate" role="dialog" aria-modal="true" aria-label="Startup check">
       <div className="startup-card">
         <div className="startup-heading">
-          <img className="startup-logo" src="/nova-logo.png" alt="" />
+          <AppLogo className="startup-logo" alt="" />
           <div>
             <h1>
               {phase.kind === "checking" && "Starting NOVA…"}

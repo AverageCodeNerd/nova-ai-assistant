@@ -4,6 +4,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { PanelLeftClose, Plus } from "lucide-react";
 import { MessageSquare, ListTodo, Brain, FolderKanban, Network, Settings } from "lucide-react";
 import "./Sidebar.css";
+import { AppLogo } from "@/components/ui/AppLogo";
 
 const NAV_ITEMS = [
   { id: "chat" as const, label: "Chat", icon: MessageSquare },
@@ -22,13 +23,13 @@ export function Sidebar() {
       <div className="sidebar-header">
         {sidebarCollapsed ? (
           <IconButton
-            icon={<img className="sidebar-logo sidebar-logo-collapsed" src="/nova-logo.png" alt="NOVA" />}
+            icon={<AppLogo className="sidebar-logo sidebar-logo-collapsed" alt="NOVA" />}
             label="Expand sidebar"
             onClick={toggleSidebar}
           />
         ) : (
           <>
-            <img className="sidebar-logo" src="/nova-logo.png" alt="" />
+            <AppLogo className="sidebar-logo" alt="" />
             <span className="sidebar-brand">NOVA</span>
             <IconButton icon={<PanelLeftClose />} label="Collapse sidebar" onClick={toggleSidebar} />
           </>

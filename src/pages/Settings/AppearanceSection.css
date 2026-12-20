@@ -128,3 +128,23 @@
   background: var(--p-accent);
   color: var(--p-on-accent);
 }
+
+/* App icon picker: smaller cards than the themes. */
+.icon-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+.icon-card {
+  align-items: center;
+}
+
+.icon-card-image {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.icon-card .theme-card-label {
+  align-self: stretch;
+}

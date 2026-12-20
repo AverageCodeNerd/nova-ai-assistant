@@ -20,7 +20,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 - **Opt-in automation**: schedules, file/Git monitors, notifications, and a one-click pause.
 - **Desktop or server**: embedded engine by default; optional headless server with TLS and per-client tokens.
 - **Startup check**: on launch, NOVA confirms the engine, data folders, Ollama, and models are ready.
-- **Colour themes**: 20 light and dark themes (including high-contrast ones) in Settings → Appearance, or **Match system** to follow your computer's light/dark setting. See [docs/design/themes.md](docs/design/themes.md).
+- **Colour themes**: 20 light and dark themes (including high-contrast ones) in Settings → Appearance, or **Match system** to follow your computer's light/dark setting. See [docs/design/themes.md](docs/design/themes.md). The same page lets you pick the app icon: Spark (the default), Glow, Split, Badge or Classic. See [docs/branding.md](docs/branding.md).
 
 ## Getting started
 

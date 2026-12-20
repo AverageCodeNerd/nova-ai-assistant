@@ -1,4 +1,5 @@
 import type React from "react";
+import { useSyncExternalStore } from "react";
 import { Check } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
 import {
@@ -9,6 +10,7 @@ import {
   type ThemeMode,
 } from "@/services/themes";
 import { useTheme } from "@/state/ThemeContext";
+import { APP_ICONS, chooseAppIcon, currentAppIcon, subscribeAppIcon } from "@/services/appIcon";
 import "./AppearanceSection.css";
 
 export function AppearanceSection() {
@@ -70,6 +72,7 @@ export function AppearanceSection() {
           {group("light", "Light themes")}
         </>
       )}
+      <AppIconPicker />
     </section>
   );
 }
@@ -116,5 +119,41 @@ function ThemeCard({ theme, selected, onSelect }: { theme: Theme; selected: bool
         {selected && <Check size={13} className="theme-card-check" />}
       </span>
     </button>
+  );
+}
+
+function AppIconPicker() {
+  const selected = useSyncExternalStore(subscribeAppIcon, currentAppIcon, currentAppIcon);
+  return (
+    <div className="theme-group">
+      <div className="theme-group-title">
+        App icon
+        <span className="settings-hint">
+          {" "}
+          · changes the logo in NOVA and, in the desktop app, the window and launcher icon
+        </span>
+      </div>
+      <div className="theme-grid icon-grid" role="group" aria-label="App icon">
+        {APP_ICONS.map((icon) => {
+          const isSelected = icon.id === selected;
+          return (
+            <button
+              key={icon.id}
+              type="button"
+              aria-pressed={isSelected}
+              className={`theme-card icon-card ${isSelected ? "theme-card-selected" : ""}`}
+              onClick={() => chooseAppIcon(icon.id)}
+              title={icon.description}
+            >
+              <img className="icon-card-image" src={icon.src} alt="" />
+              <span className="theme-card-label">
+                <span className="theme-card-name">{icon.name}</span>
+                {isSelected && <Check size={13} className="theme-card-check" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

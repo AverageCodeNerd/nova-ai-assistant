@@ -10,6 +10,7 @@ import {
   type ConsentChoicesPayload,
 } from "@/types/privacy";
 import "./PrivacyGate.css";
+import { AppLogo } from "@/components/ui/AppLogo";
 
 export function PrivacyGate({ children }: { children: React.ReactNode }) {
   const { connected } = useAgent();
@@ -53,7 +54,7 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
     <div className="privacy-gate" role="dialog" aria-modal="true" aria-label="Privacy setup">
       <div className="privacy-gate-card">
         <div className="privacy-gate-heading">
-          <img className="privacy-gate-logo" src="/nova-logo.png" alt="" />
+          <AppLogo className="privacy-gate-logo" alt="" />
           <div>
             <h1>Privacy choices</h1>
             <p>
