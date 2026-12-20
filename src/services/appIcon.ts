@@ -24,7 +24,7 @@ export const APP_ICONS: readonly AppIcon[] = [
   { id: "glow", name: "Glow", description: "A tall N with a soft green glow.", src: "/app-icons/glow.svg" },
   { id: "split", name: "Split", description: "Rounded N with a spark in the middle.", src: "/app-icons/split.svg" },
   { id: "badge", name: "Badge", description: "Green tile, clearest at small sizes.", src: "/app-icons/badge.svg" },
-  { id: "classic", name: "Classic", description: "The icon NOVA used before 0.3.", src: "/nova-logo.png" },
+  { id: "classic", name: "Classic", description: "The icon NOVA used before 0.2.1.", src: "/nova-logo.png" },
 ];
 
 export const APP_ICON_KEY = "nova.appIcon";

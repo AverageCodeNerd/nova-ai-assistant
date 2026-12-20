@@ -8,7 +8,7 @@
 # NOVA installed this way is updated with pacman (download the new package and
 # run `sudo pacman -U` on it), not by NOVA's in-app updater.
 pkgname=nova-desktop
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="NOVA, a private AI assistant that runs on your own computer"
 arch=('x86_64')

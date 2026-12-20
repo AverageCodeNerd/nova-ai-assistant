@@ -1,6 +1,6 @@
 # Chat agent: file access from chat
 
-Status: implemented, not yet released (planned for 0.3.0).
+Status: released in 0.2.1.
 
 NOVA can read, search, create, edit, move and delete files from a normal chat,
 in folders the user has chosen. The model works step by step inside a single

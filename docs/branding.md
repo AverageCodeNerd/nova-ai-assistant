@@ -12,7 +12,7 @@ icon**.
 | `glow` | Glow | `public/app-icons/glow.svg` |
 | `split` | Split | `public/app-icons/split.svg` |
 | `badge` | Badge | `public/app-icons/badge.svg` |
-| `classic` | Classic (the icon before 0.3) | `logo.png` in the project root |
+| `classic` | Classic (the icon before 0.2.1) | `logo.png` in the project root |
 
 The four new icons were drawn as SVGs; the drafts and a comparison page are in
 `design/logo-concepts/`. The list of icons lives in `src/services/appIcon.ts`
