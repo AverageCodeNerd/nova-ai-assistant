@@ -199,7 +199,8 @@ export async function sendChat(
   onError: (err: string) => void,
   signal?: AbortSignal,
   onEvent?: (event: Record<string, unknown>) => void,
-  projectId?: string
+  projectId?: string,
+  fileAccess = false
 ): Promise<void> {
   let buffer = "";
   let failed = false;
@@ -232,17 +233,20 @@ export async function sendChat(
     }
   };
   const payload = JSON.stringify({ model, messages, project_id: projectId });
+  // File access has its own route so remote servers can require the
+  // "execute" client permission for it.
+  const path = fileAccess ? "/v1/chat/files" : "/v1/chat";
 
   try {
     if (connectionMode() === "embedded" && isDesktopRuntime()) {
-      await transportStream("/v1/chat", payload, consume);
+      await transportStream(path, payload, consume);
       return;
     }
     if (signal?.aborted) return;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const token = connectionToken();
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const res = await fetch(`${connectionBaseUrl()}/v1/chat`, {
+    const res = await fetch(`${connectionBaseUrl()}${path}`, {
       method: "POST",
       headers,
       body: payload,
@@ -569,6 +573,14 @@ export async function updateMemoryConfig(
 
 export async function pickMemoryDirectory(): Promise<string | null> {
   return nativePickMemoryDirectory();
+}
+
+/** Answer a file-change approval card in chat. */
+export async function answerChatApproval(approvalId: string, approve: boolean): Promise<void> {
+  await request<void>("/v1/chat/approve", {
+    method: "POST",
+    body: JSON.stringify({ approval_id: approvalId, approve }),
+  });
 }
 
 export async function cancelChat(): Promise<void> {

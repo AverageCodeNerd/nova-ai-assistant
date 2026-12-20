@@ -249,6 +249,47 @@ impl ModelProvider for OllamaProvider {
         })
     }
 
+    async fn chat_with_tools(
+        &self,
+        request: ToolChatRequest,
+    ) -> Result<ToolChatResponse, ProviderError> {
+        let body = crate::tools::ollama_body(&request)?;
+        let resp = self
+            .client
+            .post(format!("{}/api/chat", self.base_url))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| transport_error(e, &self.base_url))?;
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|_| ProviderError::Http(NetworkError::Body.to_string()))?;
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Err(ProviderError::ModelNotFound(request.model));
+        }
+        if !status.is_success() {
+            let message = value
+                .get("error")
+                .and_then(|e| e.as_str())
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("http {status}"));
+            if message.contains("does not support tools") {
+                return Err(ProviderError::InvalidRequest(format!(
+                    "{} can't use tools. Pick a model with tool support, such as llama3.1, qwen2.5 or mistral.",
+                    request.model
+                )));
+            }
+            return Err(ProviderError::Http(message));
+        }
+        if value.is_null() {
+            return Err(ProviderError::Http(NetworkError::Body.to_string()));
+        }
+        crate::tools::parse_ollama(&value)
+    }
+
     async fn chat_stream(
         &self,
         request: ChatRequest,

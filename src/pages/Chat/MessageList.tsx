@@ -16,8 +16,9 @@ import toml from "react-syntax-highlighter/dist/esm/languages/prism/toml";
 import tsx from "react-syntax-highlighter/dist/esm/languages/prism/tsx";
 import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
 import yaml from "react-syntax-highlighter/dist/esm/languages/prism/yaml";
-import type { ChatMessage } from "@/types/chat";
-import { User, Bot, Wrench, BookOpen, Sparkles } from "lucide-react";
+import type { ChatMessage, ToolStep } from "@/types/chat";
+import { approvalDetails } from "@/services/chatTools";
+import { User, Bot, Wrench, BookOpen, Sparkles, Check, X, Loader2, ShieldQuestion, Ban, CircleSlash } from "lucide-react";
 import "./MessageList.css";
 import { useTheme } from "@/state/ThemeContext";
 
@@ -45,9 +46,11 @@ for (const [name, grammar] of Object.entries(LANGUAGES)) {
 interface Props {
   messages: ChatMessage[];
   isStreaming: boolean;
+  /** Answer a file-change approval card. */
+  onApprove?: (messageId: string, approvalId: string, approve: boolean) => void;
 }
 
-export function MessageList({ messages, isStreaming }: Props) {
+export function MessageList({ messages, isStreaming, onApprove }: Props) {
   const endRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -67,7 +70,7 @@ export function MessageList({ messages, isStreaming }: Props) {
   return (
     <div className="message-list">
       {messages.map((m) => (
-        <MessageBubble key={m.id} message={m} />
+        <MessageBubble key={m.id} message={m} onApprove={onApprove} />
       ))}
       {isStreaming && <div className="streaming-indicator">Thinking…</div>}
       <div ref={endRef} />
@@ -75,7 +78,13 @@ export function MessageList({ messages, isStreaming }: Props) {
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({
+  message,
+  onApprove,
+}: {
+  message: ChatMessage;
+  onApprove?: Props["onApprove"];
+}) {
   const isUser = message.role === "user";
   const codeStyle = useTheme().theme.mode === "light" ? oneLight : oneDark;
   return (
@@ -95,6 +104,17 @@ function MessageBubble({ message }: { message: ChatMessage }) {
             </span>
           )}
         </div>
+        {message.toolSteps && message.toolSteps.length > 0 && (
+          <ol className="tool-steps" aria-label="File steps">
+            {message.toolSteps.map((step) => (
+              <ToolStepRow
+                key={step.id}
+                step={step}
+                onAnswer={(approve) => step.approval && onApprove?.(message.id, step.approval.approvalId, approve)}
+              />
+            ))}
+          </ol>
+        )}
         <div className="message-content">
           {message.role === "tool" ? (
             <ToolBlock message={message} />
@@ -164,5 +184,57 @@ function ToolBlock({ message }: { message: ChatMessage }) {
       </div>
       {tc?.result && <pre className="tool-result">{tc.result}</pre>}
     </div>
+  );
+}
+const STEP_ICONS: Record<ToolStep["status"], React.ReactNode> = {
+  running: <Loader2 size={12} className="tool-step-spin" />,
+  waiting: <ShieldQuestion size={12} />,
+  done: <Check size={12} />,
+  error: <X size={12} />,
+  declined: <Ban size={12} />,
+  stopped: <CircleSlash size={12} />,
+};
+
+const STEP_STATUS_TEXT: Record<ToolStep["status"], string> = {
+  running: "Working",
+  waiting: "Waiting for you",
+  done: "Done",
+  error: "Failed",
+  declined: "Declined",
+  stopped: "Stopped",
+};
+
+function ToolStepRow({ step, onAnswer }: { step: ToolStep; onAnswer: (approve: boolean) => void }) {
+  return (
+    <li className={`tool-step tool-step-${step.status}`}>
+      <div className="tool-step-line">
+        <span className="tool-step-icon" aria-hidden="true">
+          {STEP_ICONS[step.status]}
+        </span>
+        <span className="tool-step-summary">{step.summary}</span>
+        <span className="visually-hidden">{STEP_STATUS_TEXT[step.status]}</span>
+        {step.error && <span className="tool-step-error">{step.error}</span>}
+      </div>
+      {step.approval && (
+        <div className="approval-card" role="group" aria-label={`Approve: ${step.summary}`}>
+          <div className="approval-title">NOVA wants to make this change</div>
+          {approvalDetails(step).map(({ label, value }) => (
+            <div key={label} className="approval-field">
+              <div className="approval-label">{label}</div>
+              <pre className="approval-value">{value || "(empty)"}</pre>
+            </div>
+          ))}
+          {step.approval.reason && <div className="approval-reason">{step.approval.reason}</div>}
+          <div className="approval-actions">
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onAnswer(true)}>
+              Allow
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onAnswer(false)}>
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

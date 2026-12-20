@@ -42,8 +42,8 @@ Client permissions gate API access. They are not a substitute for the engine's e
 | Control | Authoritative source |
 |---|---|
 | Tool execution | `nova-tasks` tool registry, schemas, timeouts, cancellation |
-| Filesystem/command access | `nova-tasks` permission manager and trusted directories |
-| Side effects | Per-action task approvals |
+| Filesystem/command access | `nova-tasks` permission manager and trusted directories, for tasks and for chat with files. Chat gets file tools only, never `command.execute`. The root, the home folder itself and system folders cannot be trusted |
+| Side effects | Per-action task approvals; in chat with files, every create, edit, move and delete waits for an approval in the chat |
 | Memory storage | Pending-memory approvals and secret detection |
 | Local memory/analysis | `nova-privacy` consent and setup state |
 | Cloud models | `cloud_models` consent (checked per request; withdrawal stops a streaming cloud reply) and `cloud_memory_context` consent for memories; tasks and intelligence stay local |

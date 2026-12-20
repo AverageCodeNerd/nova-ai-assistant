@@ -31,6 +31,7 @@ import { SchedulerSection } from "@/pages/Settings/SchedulerSection";
 import { MonitorSection } from "@/pages/Settings/MonitorSection";
 import { PrivacySection } from "@/pages/Settings/PrivacySection";
 import { ProvidersSection } from "@/pages/Settings/ProvidersSection";
+import { FilesSection } from "@/pages/Settings/FilesSection";
 import { UpdatesSection } from "@/pages/Settings/UpdatesSection";
 import { ImprovementSection } from "@/pages/Settings/ImprovementSection";
 import { IntelligenceSection } from "@/pages/Settings/IntelligenceSection";
@@ -208,6 +209,7 @@ export function SettingsPage() {
         <SettingsNavItem icon={<Network size={14} />} label="Deployment" active={activeNav === "Deployment"} onClick={() => scrollTo("sec-deployment", "Deployment")} />
         <SettingsNavItem icon={<Cpu size={14} />} label="Models" active={activeNav === "Models"} onClick={() => scrollTo("sec-models", "Models")} />
         <SettingsNavItem icon={<Cloud size={14} />} label="Cloud providers" active={activeNav === "Cloud providers"} onClick={() => scrollTo("sec-providers", "Cloud providers")} />
+        <SettingsNavItem icon={<FolderOpen size={14} />} label="Files" active={activeNav === "Files"} onClick={() => scrollTo("sec-files", "Files")} />
         <SettingsNavItem icon={<FolderOpen size={14} />} label="Memory" active={activeNav === "Memory"} onClick={() => scrollTo("sec-memory", "Memory")} />
         <SettingsNavItem icon={<Activity size={14} />} label="Automation" active={activeNav === "Automation"} onClick={() => scrollTo("sec-automation", "Automation")} />
         <SettingsNavItem icon={<CalendarClock size={14} />} label="Schedules" active={activeNav === "Schedules"} onClick={() => scrollTo("sec-scheduler", "Schedules")} />
@@ -266,6 +268,7 @@ export function SettingsPage() {
         </section>
 
         <ProvidersSection />
+        <FilesSection />
 
         <section className="settings-section">
           <h2 className="settings-section-title">Model routing</h2>

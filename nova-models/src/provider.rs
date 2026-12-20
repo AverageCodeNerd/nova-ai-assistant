@@ -1,5 +1,8 @@
 use crate::errors::ProviderError;
-use crate::types::{ChatRequest, ChatResponse, ModelInfo, ProviderStatus, StreamChunk};
+use crate::types::{
+    ChatRequest, ChatResponse, ModelInfo, ProviderStatus, StreamChunk, ToolChatRequest,
+    ToolChatResponse,
+};
 use futures_util::stream::BoxStream;
 
 /// Abstraction over a local inference provider.
@@ -25,4 +28,16 @@ pub trait ModelProvider: Send + Sync {
         &self,
         request: ChatRequest,
     ) -> Result<BoxStream<'static, Result<StreamChunk, ProviderError>>, ProviderError>;
+
+    /// Non-streaming chat where the model may call the offered tools. Providers
+    /// without tool support keep this default.
+    async fn chat_with_tools(
+        &self,
+        request: ToolChatRequest,
+    ) -> Result<ToolChatResponse, ProviderError> {
+        let _ = request;
+        Err(ProviderError::InvalidRequest(
+            "this provider does not support tool calling".to_string(),
+        ))
+    }
 }

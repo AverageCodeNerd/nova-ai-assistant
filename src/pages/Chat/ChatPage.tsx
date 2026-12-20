@@ -1,7 +1,15 @@
 import { useState, useRef, useEffect } from "react";
 import { useApp } from "@/state/AppContext";
 import { useAgent } from "@/state/AgentContext";
-import { getProviders, listAllModels, listModels, sendChat, cancelChat } from "@/services/agentService";
+import {
+  answerChatApproval,
+  getProviders,
+  listAllModels,
+  listModels,
+  sendChat,
+  cancelChat,
+} from "@/services/agentService";
+import { applyToolEvent, isToolEvent, loadFileAccess, saveFileAccess, settleSteps } from "@/services/chatTools";
 import {
   cloudNotice,
   groupModels,
@@ -27,6 +35,11 @@ export function ChatPage() {
   const [providers, setProviders] = useState<ProviderWire[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const [fileAccess, setFileAccessState] = useState(loadFileAccess);
+  const setFileAccess = (on: boolean) => {
+    setFileAccessState(on);
+    saveFileAccess(on);
+  };
 
   // Load installed models from agent.
   useEffect(() => {
@@ -67,6 +80,26 @@ export function ChatPage() {
   }, [newChatSignal]);
 
   const active = conversations.find((c) => c.id === activeId);
+
+  const updateMessage = (conversationId: string, messageId: string, change: (m: ChatMessage) => ChatMessage) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === conversationId ? { ...c, messages: c.messages.map((m) => (m.id === messageId ? change(m) : m)) } : c
+      )
+    );
+  };
+
+  const answerApproval = async (conversationId: string, messageId: string, approvalId: string, approve: boolean) => {
+    try {
+      await answerChatApproval(approvalId, approve);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "The answer could not be sent.";
+      updateMessage(conversationId, messageId, (m) => ({
+        ...m,
+        notices: [...(m.notices ?? []), `Approval failed: ${reason}`],
+      }));
+    }
+  };
 
   const newConversation = () => {
     const id = `c${Date.now()}`;
@@ -178,7 +211,15 @@ export function ChatPage() {
               if (c.id !== currentActiveId) return c;
               const title =
                 c.messages.length <= 2 && c.title === "New conversation" ? text.slice(0, 40) || c.title : c.title;
-              return { ...c, title, messages: c.messages.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)) };
+              return {
+                ...c,
+                title,
+                messages: c.messages.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, streaming: false, toolSteps: m.toolSteps && settleSteps(m.toolSteps) }
+                    : m
+                ),
+              };
             })
           );
         }
@@ -190,7 +231,14 @@ export function ChatPage() {
             return {
               ...c,
               messages: c.messages.map((m) =>
-                m.id === assistantId ? { ...m, content: `**Error:** ${err}`, streaming: false } : m
+                m.id === assistantId
+                  ? {
+                      ...m,
+                      content: m.content ? `${m.content}\n\n**Error:** ${err}` : `**Error:** ${err}`,
+                      streaming: false,
+                      toolSteps: m.toolSteps && settleSteps(m.toolSteps),
+                    }
+                  : m
               ),
             };
           })
@@ -200,7 +248,12 @@ export function ChatPage() {
       },
       controller.signal,
       (event) => {
-        if (event.type === "memory_context") {
+        if (isToolEvent(event)) {
+          updateMessage(currentActiveId, assistantId, (m) => ({
+            ...m,
+            toolSteps: applyToolEvent(m.toolSteps ?? [], event),
+          }));
+        } else if (event.type === "memory_context") {
           const refs = (event.memories ?? []) as MemoryReference[];
           setConversations((prev) =>
             prev.map((c) =>
@@ -243,7 +296,9 @@ export function ChatPage() {
             )
           );
         }
-      }
+      },
+      undefined,
+      fileAccess
     );
     return true;
   };
@@ -258,7 +313,9 @@ export function ChatPage() {
         if (c.id !== activeId) return c;
         return {
           ...c,
-          messages: c.messages.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+          messages: c.messages.map((m) =>
+            m.streaming ? { ...m, streaming: false, toolSteps: m.toolSteps && settleSteps(m.toolSteps) } : m
+          ),
         };
       })
     );
@@ -284,7 +341,13 @@ export function ChatPage() {
           </div>
         ) : (
           <>
-            <MessageList messages={active?.messages ?? []} isStreaming={isStreaming} />
+            <MessageList
+              messages={active?.messages ?? []}
+              isStreaming={isStreaming}
+              onApprove={(messageId, approvalId, approve) =>
+                void answerApproval(activeId, messageId, approvalId, approve)
+              }
+            />
             <ChatInput
               onSend={sendMessage}
               onStop={stopStreaming}
@@ -293,6 +356,8 @@ export function ChatPage() {
               onModelChange={setModel}
               groups={groupModels(models, providers)}
               notice={cloudNotice(model, providers)}
+              fileAccess={fileAccess}
+              onFileAccessChange={setFileAccess}
             />
           </>
         )}

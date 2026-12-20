@@ -160,7 +160,7 @@ pub fn register_all(registry: &ToolRegistry) -> Result<(), TaskError> {
     registry.register(
         ToolDefinition::new(
             "fs.delete_file",
-            "Delete a file inside a trusted directory.",
+            "Move a file inside a trusted directory to the system trash.",
         )
         .permissions(vec![Permission::FsDelete])
         .approval(true)
@@ -527,8 +527,14 @@ impl ToolHandler for FsDelete {
                 "directory deletion is not supported".to_string(),
             ));
         }
-        std::fs::remove_file(&path)?;
-        Ok(json!({ "deleted": true, "path": path_label(&path) }))
+        // Move to the system trash so the user can restore it. If the trash
+        // is unavailable, fail rather than delete permanently.
+        let target = path.clone();
+        tokio::task::spawn_blocking(move || trash::delete(&target))
+            .await
+            .map_err(|e| TaskError::Tool(format!("trash task failed: {e}")))?
+            .map_err(|e| TaskError::Tool(format!("could not move the file to the trash: {e}")))?;
+        Ok(json!({ "deleted": true, "trashed": true, "path": path_label(&path) }))
     }
 }
 

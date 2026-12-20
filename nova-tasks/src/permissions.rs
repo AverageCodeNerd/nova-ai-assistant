@@ -163,7 +163,7 @@ impl PermissionManager {
             reason: reason_for(tool),
             affected_paths: path_strings(&affected),
             expected_result: expected_result(tool).to_string(),
-            reversible: matches!(tool, "fs.create_file" | "fs.move_file"),
+            reversible: matches!(tool, "fs.create_file" | "fs.move_file" | "fs.delete_file"),
         })
     }
 
@@ -318,7 +318,7 @@ fn reason_for(tool: &str) -> String {
         "fs.create_file" => "Create a new file inside a trusted directory.".to_string(),
         "fs.edit_file" => "Modify an existing file inside a trusted directory.".to_string(),
         "fs.move_file" => "Move or rename a file inside trusted directories.".to_string(),
-        "fs.delete_file" => "Delete a file inside a trusted directory.".to_string(),
+        "fs.delete_file" => "Move a file inside a trusted directory to the trash.".to_string(),
         "command.execute" => {
             "Run a fixed, non-shell command with recorded arguments and output.".to_string()
         }
@@ -331,7 +331,7 @@ fn expected_result(tool: &str) -> &'static str {
         "fs.create_file" => "The requested file is created and verified.",
         "fs.edit_file" => "The requested replacement is applied and verified.",
         "fs.move_file" => "The source is moved to the approved destination.",
-        "fs.delete_file" => "The approved file is removed.",
+        "fs.delete_file" => "The approved file is moved to the trash.",
         "command.execute" => "Stdout, stderr, and exit code are captured.",
         _ => "The requested read-only operation returns structured data.",
     }

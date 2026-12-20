@@ -221,6 +221,27 @@ impl ModelProvider for OpenAiProvider {
         collect_stream(self.chat_stream(request).await?, model).await
     }
 
+    async fn chat_with_tools(
+        &self,
+        request: ToolChatRequest,
+    ) -> Result<ToolChatResponse, ProviderError> {
+        let body = crate::tools::openai_body(&request)?;
+        let response = self
+            .authed(self.client.post(format!("{}/chat/completions", self.base_url)))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| transport_error(e, &self.base_url))?;
+        if !response.status().is_success() {
+            return Err(error_from_response(response, Some(&request.model)).await);
+        }
+        let value: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|_| ProviderError::Http(NetworkError::Body.to_string()))?;
+        crate::tools::parse_openai(&value)
+    }
+
     async fn chat_stream(
         &self,
         request: ChatRequest,

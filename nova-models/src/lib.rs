@@ -7,6 +7,7 @@ pub mod openai;
 pub mod provider;
 pub mod registry;
 pub mod sse;
+pub mod tools;
 pub mod types;
 
 pub use anthropic::AnthropicProvider;

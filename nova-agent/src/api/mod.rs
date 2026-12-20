@@ -1,5 +1,6 @@
 pub mod automation;
 pub mod chat;
+pub mod chat_agent;
 pub mod events;
 pub mod health;
 pub mod improvement;
@@ -59,6 +60,8 @@ pub struct AppState {
     pub service: Arc<ServiceManager>,
     /// Engine facts used by the desktop startup checklist.
     pub startup: Arc<startup::StartupInfo>,
+    /// File-change approvals waiting for the user in chat.
+    pub chat_approvals: Arc<chat_agent::ChatApprovals>,
 }
 
 impl AppState {
@@ -103,6 +106,7 @@ impl AppState {
             restart,
             service,
             startup: Arc::new(startup::StartupInfo::default()),
+            chat_approvals: Arc::new(chat_agent::ChatApprovals::default()),
         }
     }
 
@@ -310,7 +314,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/v1/providers/:id/test", post(providers::test))
         .route("/v1/chat", post(chat::chat))
+        .route("/v1/chat/files", post(chat::chat_with_files))
         .route("/v1/chat/cancel", post(chat::cancel))
+        .route("/v1/chat/approve", post(chat_agent::approve))
         .route("/v1/memory/status", get(memory::status))
         .route("/v1/memory", get(memory::list))
         .route("/v1/memory", post(memory::create))

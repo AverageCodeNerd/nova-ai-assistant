@@ -17,6 +17,24 @@ export interface MemoryProposalResult {
   blocked_sensitive: number;
 }
 
+/** One file step NOVA took while answering (file access in chat). */
+export interface ToolStep {
+  id: string;
+  /** Tool name as the model used it, e.g. "edit_file". */
+  tool: string;
+  summary: string;
+  status: "running" | "waiting" | "done" | "error" | "declined" | "stopped";
+  error?: string;
+  /** Present while the step waits for the user's approval. */
+  approval?: {
+    approvalId: string;
+    input: Record<string, unknown>;
+    paths: string[];
+    reason: string;
+    reversible: boolean;
+  };
+}
+
 export interface ChatMessage {
   id: string;
   role: MessageRole;
@@ -30,6 +48,8 @@ export interface ChatMessage {
   source?: { model: string; location: "local" | "cloud"; provider: string };
   /** Notices from the engine, e.g. memories withheld from a cloud model. */
   notices?: string[];
+  /** File steps taken while answering, in order. */
+  toolSteps?: ToolStep[];
 }
 
 export interface Conversation {

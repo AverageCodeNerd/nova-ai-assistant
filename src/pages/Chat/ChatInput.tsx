@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { Send, Square, Paperclip, X, Cloud } from "lucide-react";
+import { Send, Square, Paperclip, X, Cloud, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import type { ModelGroup } from "@/services/cloudModels";
@@ -15,9 +15,22 @@ interface Props {
   groups: ModelGroup[];
   /** Shown above the box while a cloud model is selected. */
   notice: string | null;
+  /** Let NOVA read and change files in the shared folders. */
+  fileAccess: boolean;
+  onFileAccessChange: (on: boolean) => void;
 }
 
-export function ChatInput({ onSend, onStop, isStreaming, model, onModelChange, groups, notice }: Props) {
+export function ChatInput({
+  onSend,
+  onStop,
+  isStreaming,
+  model,
+  onModelChange,
+  groups,
+  notice,
+  fileAccess,
+  onFileAccessChange,
+}: Props) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -117,6 +130,19 @@ export function ChatInput({ onSend, onStop, isStreaming, model, onModelChange, g
             </optgroup>
           ))}
         </Select>
+        <button
+          type="button"
+          className={`files-toggle${fileAccess ? " files-toggle-on" : ""}`}
+          aria-pressed={fileAccess}
+          onClick={() => onFileAccessChange(!fileAccess)}
+          title={
+            fileAccess
+              ? "NOVA can read files in your shared folders and asks before changing them. Click to turn off."
+              : "Let NOVA work with files in the folders you shared in Settings → Files."
+          }
+        >
+          <FolderOpen size={12} /> Files {fileAccess ? "on" : "off"}
+        </button>
         <span className="input-hint">Enter to send · Shift+Enter for newline</span>
       </div>
     </div>

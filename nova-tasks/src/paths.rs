@@ -22,9 +22,86 @@ pub fn normalize_trusted_dir_path(path: &Path) -> Result<PathBuf, TaskError> {
             path_label(path)
         )));
     }
-    raw.canonicalize()
+    let canonical = raw
+        .canonicalize()
         .map(strip_verbatim_prefix)
-        .map_err(|e| TaskError::Invalid(format!("cannot resolve trusted directory: {e}")))
+        .map_err(|e| TaskError::Invalid(format!("cannot resolve trusted directory: {e}")))?;
+    reject_protected_dir(&canonical)?;
+    Ok(canonical)
+}
+
+/// Folders too broad or too sensitive to hand to NOVA: the filesystem root,
+/// the home folder itself, and operating-system folders. Subfolders of home
+/// (Documents, Projects, …) are fine.
+pub fn reject_protected_dir(canonical: &Path) -> Result<(), TaskError> {
+    let refuse = |why: &str| {
+        Err(TaskError::PermissionDenied(format!(
+            "{} can't be shared with NOVA: {why}. Pick a more specific folder.",
+            path_label(canonical)
+        )))
+    };
+    if canonical.parent().is_none() {
+        return refuse("it is the whole drive");
+    }
+    for var in ["HOME", "USERPROFILE"] {
+        if let Some(home) = std::env::var_os(var) {
+            let home = PathBuf::from(home);
+            let home = home.canonicalize().map(strip_verbatim_prefix).unwrap_or(home);
+            if canonical == home {
+                return refuse("it is your whole home folder");
+            }
+        }
+    }
+    // System trees: the folder and everything inside it.
+    #[cfg(unix)]
+    const TREES: &[&str] = &[
+        "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/proc", "/sbin", "/sys",
+        "/usr", "/System",
+    ];
+    #[cfg(windows)]
+    const TREES: &[&str] = &[
+        "C:\\Windows",
+        "C:\\Program Files",
+        "C:\\Program Files (x86)",
+    ];
+    // Broad folders: refused themselves, but their subfolders are allowed.
+    #[cfg(unix)]
+    const EXACT: &[&str] = &[
+        "/home", "/Users", "/root", "/opt", "/run", "/var", "/tmp", "/private", "/Library",
+        "/Applications", "/mnt", "/media", "/srv",
+    ];
+    #[cfg(windows)]
+    const EXACT: &[&str] = &["C:\\Users", "C:\\ProgramData"];
+    #[cfg(not(any(unix, windows)))]
+    const TREES: &[&str] = &[];
+    #[cfg(not(any(unix, windows)))]
+    const EXACT: &[&str] = &[];
+
+    let same = |a: &Path, b: &Path| {
+        if cfg!(windows) {
+            a.to_string_lossy()
+                .eq_ignore_ascii_case(&b.to_string_lossy())
+        } else {
+            a == b
+        }
+    };
+    for tree in TREES {
+        let tree = Path::new(tree);
+        let inside = if cfg!(windows) {
+            let lower = canonical.to_string_lossy().to_ascii_lowercase();
+            let prefix = tree.to_string_lossy().to_ascii_lowercase();
+            lower == prefix || lower.starts_with(&format!("{prefix}\\"))
+        } else {
+            canonical.starts_with(tree)
+        };
+        if inside {
+            return refuse("it is a system folder");
+        }
+    }
+    if EXACT.iter().any(|dir| same(canonical, Path::new(dir))) {
+        return refuse("it holds other users' or system files");
+    }
+    Ok(())
 }
 
 pub fn reject_traversal(path: &Path) -> Result<(), TaskError> {
@@ -247,5 +324,34 @@ mod sha2_lite {
             hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
         }
         format!("{hash:016x}")
+    }
+}
+
+#[cfg(test)]
+mod protected_dir_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_root_system_and_home_folders() {
+        assert!(reject_protected_dir(Path::new("/")).is_err());
+        assert!(reject_protected_dir(Path::new("/etc")).is_err());
+        assert!(reject_protected_dir(Path::new("/usr/share")).is_err());
+        assert!(reject_protected_dir(Path::new("/home")).is_err());
+        if let Some(home) = std::env::var_os("HOME") {
+            let home = PathBuf::from(home);
+            if let Ok(home) = home.canonicalize() {
+                assert!(reject_protected_dir(&home).is_err());
+                assert!(reject_protected_dir(&home.join("Documents")).is_ok());
+            }
+        }
+    }
+
+    #[test]
+    fn allows_temp_subfolders() {
+        let dir = std::env::temp_dir().join("nova-protected-check");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(normalize_trusted_dir_path(&dir).is_ok());
+        let _ = std::fs::remove_dir(&dir);
     }
 }

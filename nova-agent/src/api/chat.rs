@@ -152,6 +152,26 @@ pub async fn chat(
     headers: axum::http::HeaderMap,
     Json(req): Json<ChatApiRequest>,
 ) -> Result<Sse<impl futures_util::stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
+    chat_inner(state, headers, req, false).await
+}
+
+/// Chat that may read and change files in the shared folders
+/// (docs/design/chat-agent.md). A separate route, not a body flag, so the
+/// server's path-based client permissions can require `execute` for it.
+pub async fn chat_with_files(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<ChatApiRequest>,
+) -> Result<Sse<impl futures_util::stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
+    chat_inner(state, headers, req, true).await
+}
+
+async fn chat_inner(
+    state: AppState,
+    headers: axum::http::HeaderMap,
+    req: ChatApiRequest,
+    file_access: bool,
+) -> Result<Sse<impl futures_util::stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     if !authorized(&state, &headers, req.token.as_deref()) {
         return Err(chat_error(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
@@ -218,20 +238,51 @@ pub async fn chat(
         messages.insert(insert_at, system);
     }
 
-    let chat_req = ChatRequest {
-        model: resolved.model.clone(),
-        messages,
-        stream: true,
-    };
-    let mut stream = resolved
-        .provider
-        .chat_stream(chat_req)
-        .await
-        .map_err(provider_error)?;
     let reply_model = req.model.clone();
     let provider_id = resolved.provider_id.clone();
     let location = if is_cloud { "cloud" } else { "local" };
 
+    // File access runs the agent loop; otherwise stream as before.
+    enum Mode {
+        Stream(futures_util::stream::BoxStream<'static, Result<nova_models::StreamChunk, ProviderError>>),
+        Agent(crate::api::chat_agent::AgentRun),
+    }
+    let mode = if file_access {
+        let folders = state.tasks.permission_settings().trusted_directories;
+        if folders.is_empty() {
+            return Err(chat_error(
+                StatusCode::BAD_REQUEST,
+                "No folders are shared with NOVA yet. Add one in Settings → Files.",
+            ));
+        }
+        let mut agent_messages = vec![nova_models::AgentMessage::system(
+            crate::api::chat_agent::system_prompt(&folders),
+        )];
+        agent_messages.extend(messages.iter().map(nova_models::AgentMessage::from));
+        Mode::Agent(crate::api::chat_agent::AgentRun {
+            provider: Arc::clone(&resolved.provider),
+            model: resolved.model.clone(),
+            messages: agent_messages,
+            tasks: Arc::clone(&state.tasks),
+            approvals: Arc::clone(&state.chat_approvals),
+            reply_model: reply_model.clone(),
+            provider_id: provider_id.clone(),
+            location,
+        })
+    } else {
+        let chat_req = ChatRequest {
+            model: resolved.model.clone(),
+            messages,
+            stream: true,
+        };
+        Mode::Stream(
+            resolved
+                .provider
+                .chat_stream(chat_req)
+                .await
+                .map_err(provider_error)?,
+        )
+    };
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(64);
     let active = state.models.active_task.clone();
     let active_is_cloud = state.models.active_is_cloud.clone();
@@ -272,36 +323,52 @@ pub async fn chat(
             let _ = tx.send(Ok(Event::default().data(notice.to_string()))).await;
         }
 
-        let mut full_response = String::new();
-        while let Some(chunk) = stream.next().await {
-            match chunk {
-                Ok(c) => {
-                    full_response.push_str(&c.content);
-                    // Report the NOVA model id (prefixed for cloud models),
-                    // not the provider's internal name in `c.model`.
-                    let data = serde_json::json!({
-                        "type": "chunk",
-                        "model": reply_model,
-                        "provider": provider_id,
-                        "location": location,
-                        "content": c.content,
-                        "done": c.done,
+        let full_response = match mode {
+            Mode::Agent(run) => {
+                if is_cloud {
+                    let notice = serde_json::json!({
+                        "type": "cloud_notice",
+                        "reason": "files_shared",
+                        "message": "Contents of files NOVA reads are sent to the cloud provider.",
                     });
-                    let event = Event::default().data(data.to_string());
-                    if tx.send(Ok(event)).await.is_err() {
-                        break;
-                    }
-                    if c.done {
-                        break;
-                    }
+                    let _ = tx.send(Ok(Event::default().data(notice.to_string()))).await;
                 }
-                Err(e) => {
-                    let data = serde_json::json!({ "type": "error", "error": e.to_string() });
-                    let _ = tx.send(Ok(Event::default().data(data.to_string()))).await;
-                    break;
-                }
+                crate::api::chat_agent::run(run, &tx).await
             }
-        }
+            Mode::Stream(mut stream) => {
+                let mut full_response = String::new();
+                while let Some(chunk) = stream.next().await {
+                    match chunk {
+                        Ok(c) => {
+                            full_response.push_str(&c.content);
+                            // Report the NOVA model id (prefixed for cloud models),
+                            // not the provider's internal name in `c.model`.
+                            let data = serde_json::json!({
+                                "type": "chunk",
+                                "model": reply_model,
+                                "provider": provider_id,
+                                "location": location,
+                                "content": c.content,
+                                "done": c.done,
+                            });
+                            let event = Event::default().data(data.to_string());
+                            if tx.send(Ok(event)).await.is_err() {
+                                break;
+                            }
+                            if c.done {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            let data = serde_json::json!({ "type": "error", "error": e.to_string() });
+                            let _ = tx.send(Ok(Event::default().data(data.to_string()))).await;
+                            break;
+                        }
+                    }
+                }
+                full_response
+            }
+        };
         *active.lock().await = None;
         active_is_cloud.store(false, Ordering::SeqCst);
 

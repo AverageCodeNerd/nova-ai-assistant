@@ -59,6 +59,7 @@ All engine routes are reused unchanged from `nova-agent`:
 | Intelligence | `/v1/intelligence/*` | Decisions, routing, context, verification, delegation, feedback |
 | Models | `/v1/models/*` | Local Ollama provider status and model list. `GET /v1/models?scope=all` adds cloud models (when the `cloud_models` consent is on) as `{...ModelInfo, provider, location:"local"\|"cloud"}`; without `scope=all` the response is unchanged |
 | Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events. Accepts local names or prefixed cloud ids (see below) |
+| Chat with files | `POST /v1/chat/files`, `POST /v1/chat/approve` | Chat that can read and change files in the shared folders (see below and [docs/design/chat-agent.md](design/chat-agent.md)). In `nova-server`, `/v1/chat/files` needs `execute` and `/v1/chat/approve` needs `approvals` |
 | Providers | `GET /v1/providers`, `PUT /v1/providers/:id`, `DELETE /v1/providers/:id`, `DELETE /v1/providers/:id/key`, `POST /v1/providers/:id/test` | Optional cloud providers (`anthropic`, `openai`, `custom:<name>`). API keys are write-only: responses carry `key_set` and `key_hint` (`…a1b2`) only. `test` contacts the provider and requires the `cloud_models` consent |
 | Memory | `/v1/memory/*` | CRUD, search, pending approvals, reindex, backup, restore, config |
 | Tasks | `/v1/tasks/*` | Create, plan, start, pause, resume, cancel, approvals, permissions, tools, history, events |
@@ -102,6 +103,29 @@ Content-Type: application/json
 Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records. `chunk` frames also carry `model`, `provider`, and `location` (`local`/`cloud`).
 
 Model ids: plain names (`qwen2.5:7b`) are Ollama models. Cloud models are prefixed with their provider id: `anthropic/<model>`, `openai/<model>`, `custom:<name>/<model>`. A cloud id needs the `cloud_models` privacy consent (`403` otherwise) and an enabled provider (`503` otherwise); NOVA never falls back to another provider. Relevant memories are attached to cloud chats only with the separate `cloud_memory_context` consent; otherwise a `{"type":"cloud_notice","reason":"memories_withheld"}` frame is sent. Errors before the stream starts are JSON `{"error": "..."}` with `400`, `403`, `404`, `429` (provider rate limit), `502` (provider error, including a rejected API key), or `503`.
+
+### Chat with files
+
+`POST /v1/chat/files` takes the same body as `/v1/chat`. The model may then
+call eight file tools (`list_directory`, `read_file`, `search_files`,
+`get_file_info`, `create_file`, `edit_file`, `move_file`, `delete_file`) on
+paths inside the trusted folders (`/v1/tasks/permissions`). It returns `400`
+when no folder is shared. The stream adds these frames:
+
+| `type` | Fields |
+|---|---|
+| `tool_call` | `id`, `tool`, `input`, `summary` |
+| `approval_required` | `approval_id`, `id`, `tool`, `summary`, `input`, `paths`, `reason`, `reversible` |
+| `approval_resolved` | `approval_id`, `approved` |
+| `tool_result` | `id`, `ok`, `summary`, `error?` |
+
+Reads run without approval. Creating, editing, moving and deleting (to the
+system trash) wait for `POST /v1/chat/approve` with
+`{"approval_id":"…","approve":true}`, which returns `204`, or `404` for an
+unknown or already answered id. No answer within 10 minutes, or cancelling the
+chat, counts as declined. A cloud model gets a `cloud_notice` frame with
+`reason: "files_shared"` first, because the file contents it reads are sent to
+that provider.
 
 ## Events
 

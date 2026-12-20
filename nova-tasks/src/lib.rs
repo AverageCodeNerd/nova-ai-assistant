@@ -11,8 +11,9 @@ pub mod types;
 pub mod validation;
 
 pub use errors::TaskError;
+pub use cancellation::CancellationToken;
 pub use manager::{
-    NoopEventSink, NoopRuntimeStateSink, RuntimeState, RuntimeStateSink, TaskEventSink,
+    ChatToolCheck, NoopEventSink, NoopRuntimeStateSink, RuntimeState, RuntimeStateSink, TaskEventSink,
     TaskManager, TaskManagerConfig,
 };
 pub use store::TaskStore;

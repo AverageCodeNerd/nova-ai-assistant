@@ -142,6 +142,14 @@ pub fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/models") {
         return Some("models");
     }
+    // Chat with file access runs file tools, like a task, and answering its
+    // approvals is the same power as answering task approvals.
+    if path == "/v1/chat/files" {
+        return Some("execute");
+    }
+    if path == "/v1/chat/approve" {
+        return Some("approvals");
+    }
     if path.starts_with("/v1/chat") {
         return Some("chat");
     }
@@ -217,6 +225,9 @@ mod tests {
     fn routes_are_mapped_to_least_privilege() {
         assert_eq!(required_permission("GET", "/health"), None);
         assert_eq!(required_permission("GET", "/v1/chat"), Some("chat"));
+        assert_eq!(required_permission("POST", "/v1/chat/files"), Some("execute"));
+        assert_eq!(required_permission("POST", "/v1/chat/approve"), Some("approvals"));
+        assert_eq!(required_permission("POST", "/v1/chat/cancel"), Some("chat"));
         assert_eq!(
             required_permission("GET", "/v1/memory"),
             Some("memory_read")

@@ -5,7 +5,8 @@ use crate::planner::Planner;
 use crate::store::TaskStore;
 use crate::tools::{register_builtin_tools, ToolContext, ToolHandler, ToolRegistry};
 use crate::types::{
-    now_seconds, ActionRequest, ApprovalStatus, ErrorRecord, GeneratedStep, PermissionSettings,
+    now_seconds, ActionRequest, ApprovalStatus, ErrorRecord, GeneratedStep, PermissionDecision,
+    PermissionSettings,
     Plan, StepStatus, StoredApproval, Task, TaskEvent, TaskStatus, ToolExecution,
 };
 use nova_models::ModelProvider;
@@ -40,6 +41,15 @@ pub trait RuntimeStateSink: Send + Sync {
 pub struct NoopRuntimeStateSink;
 impl RuntimeStateSink for NoopRuntimeStateSink {
     fn set_state(&self, _state: RuntimeState) {}
+}
+
+/// Result of checking a chat tool call.
+#[derive(Debug, Clone)]
+pub struct ChatToolCheck {
+    pub decision: PermissionDecision,
+    pub affected_paths: Vec<String>,
+    pub reason: String,
+    pub reversible: bool,
 }
 
 #[derive(Clone)]
@@ -513,6 +523,70 @@ impl TaskManager {
         handler: Box<dyn ToolHandler>,
     ) -> Result<(), TaskError> {
         self.tools.register(definition, handler)
+    }
+
+    /// Check a file tool call that comes from chat. Only `fs.*` tools are
+    /// allowed; paths must be inside a trusted folder. Destructive tools always
+    /// need approval, the same as in tasks.
+    pub fn check_chat_tool(&self, tool: &str, input: &Value) -> Result<ChatToolCheck, TaskError> {
+        if !tool.starts_with("fs.") {
+            return Err(TaskError::PermissionDenied(format!(
+                "{tool} is not available in chat"
+            )));
+        }
+        let definition = self
+            .tools
+            .get(tool)
+            .ok_or_else(|| TaskError::Invalid(format!("unregistered tool: {tool}")))?;
+        crate::validation::validate_value(&definition.input_schema, input, "input")?;
+        if self.permissions.trusted_directories().is_empty() {
+            return Err(TaskError::PermissionDenied(
+                "no folders are shared with NOVA yet; add one in Settings → Files".to_string(),
+            ));
+        }
+        let step_id = Uuid::new_v4().to_string();
+        let check = self.permissions.check(
+            tool,
+            input,
+            "chat",
+            &step_id,
+            &definition.required_permissions,
+        )?;
+        let mut decision = check.decision;
+        if definition.approval_required && decision != PermissionDecision::Deny {
+            decision = PermissionDecision::RequireApproval;
+        }
+        Ok(ChatToolCheck {
+            decision,
+            affected_paths: check.affected_paths,
+            reason: check.reason,
+            reversible: check.reversible,
+        })
+    }
+
+    /// Run a file tool for chat after `check_chat_tool` allowed it (and the
+    /// user approved it when needed). Paths are authorized again by the tool.
+    pub async fn run_chat_tool(
+        &self,
+        tool: &str,
+        input: Value,
+        cancellation: CancellationToken,
+    ) -> Result<Value, TaskError> {
+        if !tool.starts_with("fs.") {
+            return Err(TaskError::PermissionDenied(format!(
+                "{tool} is not available in chat"
+            )));
+        }
+        let trusted = self.permissions.trusted_directories();
+        let ctx = ToolContext {
+            task_id: "chat".to_string(),
+            step_id: Uuid::new_v4().to_string(),
+            working_directory: trusted.first().cloned(),
+            trusted_directories: trusted,
+            command_timeout_ms: self.config.command_timeout_ms,
+            cancellation,
+        };
+        self.tools.execute(tool, ctx, input).await
     }
 
     pub fn default_model(&self) -> Option<String> {
