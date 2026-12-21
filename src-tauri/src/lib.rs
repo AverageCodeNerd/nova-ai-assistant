@@ -120,16 +120,15 @@ async fn start_engine(app: &tauri::AppHandle) -> Result<(), String> {
     if app.try_state::<DesktopRuntime>().is_some() {
         return Ok(());
     }
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("cannot locate the app data folder: {error}"))?;
     let explicit_config = std::env::var_os("NOVA_AGENT_CONFIG");
-    if let Some(path) = explicit_config {
-        let path = std::path::PathBuf::from(path);
+    if let Some(path) = user_config_override(explicit_config.as_deref(), &data_dir) {
         nova_agent::config::AgentConfig::validate_file(&path)
             .map_err(|error| format!("explicit config error: {error}"))?;
     } else {
-        let data_dir = app
-            .path()
-            .app_data_dir()
-            .map_err(|error| format!("cannot locate the app data folder: {error}"))?;
         tighten_webview_data_dir(&data_dir);
         nova_platform::fs::ensure_private_dir(&data_dir)
             .map_err(|error| format!("cannot prepare {}: {error}", data_dir.display()))?;
@@ -160,6 +159,22 @@ async fn start_engine(app: &tauri::AppHandle) -> Result<(), String> {
         subscriptions: Arc::new(Mutex::new(HashMap::new())),
     });
     Ok(())
+}
+
+/// The config path the user chose with `NOVA_AGENT_CONFIG`, if any.
+///
+/// The desktop app sets that variable itself to the default file in its data
+/// folder, and it is inherited by a Retry in the same process and by the
+/// child NOVA starts when it restarts (after an update or a settings change).
+/// That default may not exist yet, since it is written on the first settings
+/// change, so it is not treated as a user override: only an override must
+/// already exist.
+fn user_config_override(
+    env_value: Option<&std::ffi::OsStr>,
+    data_dir: &std::path::Path,
+) -> Option<std::path::PathBuf> {
+    let path = std::path::PathBuf::from(env_value?);
+    (path != data_dir.join("nova-agent.toml")).then_some(path)
 }
 
 /// On Linux, WebKitGTK creates the app data folder (for its own cache and
@@ -489,6 +504,25 @@ mod tests {
             self.attempts.fetch_add(1, AtomicOrdering::SeqCst);
             Ok(Box::new(AliveProcess))
         }
+    }
+
+    #[test]
+    fn own_default_config_path_is_not_a_user_override() {
+        let data_dir = std::path::Path::new("/home/ada/.local/share/com.nova.app");
+        let default = data_dir.join("nova-agent.toml");
+        // Inherited after a restart or seen again on Retry: not an override,
+        // so a missing default file is fine.
+        assert_eq!(
+            user_config_override(Some(default.as_os_str()), data_dir),
+            None
+        );
+        assert_eq!(user_config_override(None, data_dir), None);
+        // A path the user chose stays an override and must exist.
+        let custom = std::path::Path::new("/srv/nova/agent.toml");
+        assert_eq!(
+            user_config_override(Some(custom.as_os_str()), data_dir),
+            Some(custom.to_path_buf())
+        );
     }
 
     fn isolated_config(root: &std::path::Path) -> AgentConfig {
