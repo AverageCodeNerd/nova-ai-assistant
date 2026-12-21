@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security — NOVA</title>
+    <meta
+      name="description"
+      content="How NOVA protects your data: network design, local storage, credentials, permissions, the optional server, TLS, signed updates, threat model and known limits."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/png" href="img/favicon.png" />
+    <meta property="og:title" content="NOVA security" />
+    <meta
+      property="og:description"
+      content="Chat, memory, and approved tasks with local models. Local by default; cloud models only if you turn them on."
+    />
+    <meta property="og:image" content="img/og.jpg" />
+    <meta property="og:type" content="website" />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // Apply the saved theme before first paint so the page never flashes
+      // the wrong colours. Storage can be unavailable (private windows,
+      // blocked site data); the page then simply follows the system theme.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("nova-site-theme");
+        } catch (e) {}
+        var root = document.documentElement;
+        if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+        var system = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        root.setAttribute("data-theme-effective", saved === "light" || saved === "dark" ? saved : system);
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./" aria-label="NOVA home">
+          <img src="img/nova-logo.png" alt="" width="28" height="28" />
+          <span>NOVA</span>
+        </a>
+        <div class="topbar-actions">
+          <nav class="topnav" aria-label="Page sections">
+            <a href="./#features">Features</a>
+            <a href="./#privacy">Privacy</a>
+            <a href="./#download">Download</a>
+            <a href="./#start">Get started</a>
+            <a href="./#faq">FAQ</a>
+            <a href="security.html">Security</a>
+            <a href="https://github.com/AverageCodeNerd/nova-ai-assistant">GitHub</a>
+          </nav>
+          <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to light mode">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="doc">
+      <div class="wrap doc-layout">
+        <header class="doc-head">
+          <p class="badge">Public beta · experimental</p>
+          <h1>Security</h1>
+          <p class="lede doc-lede">
+            How NOVA is built to keep your data on your computer, what it protects against, and where its limits are.
+            This page summarises the project's
+            <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/security.md">security notes</a>,
+            which have the technical detail. NOVA is beta software and has not had an outside security audit.
+          </p>
+        </header>
+
+        <nav class="doc-toc" aria-label="On this page">
+          <p class="doc-toc-title">On this page</p>
+          <ol>
+            <li><a href="#network">Network design</a></li>
+            <li><a href="#storage">Local data storage</a></li>
+            <li><a href="#credentials">Credentials</a></li>
+            <li><a href="#permissions">Permissions and approvals</a></li>
+            <li><a href="#server">Server authentication</a></li>
+            <li><a href="#tls">TLS</a></li>
+            <li><a href="#updates">Update verification</a></li>
+            <li><a href="#threats">Threat model</a></li>
+            <li><a href="#limitations">Known limitations</a></li>
+            <li><a href="#report">Reporting a problem</a></li>
+          </ol>
+        </nav>
+
+        <article class="doc-body">
+          <section id="network">
+            <h2>Network design</h2>
+            <ul>
+              <li>
+                <strong>The desktop app opens no network port.</strong> Its interface talks to the built-in engine inside the
+                same process, so nothing on your network can connect to it.
+              </li>
+              <li>
+                <strong>Local models stay local.</strong> NOVA reaches Ollama at <code>127.0.0.1:11434</code>, on your own
+                computer.
+              </li>
+              <li>
+                <strong>Outgoing connections are few and optional.</strong> A cloud model provider, only if you turned cloud
+                models on and picked one, over HTTPS. GitHub Releases for the update check, which you can turn off.
+              </li>
+              <li>
+                <strong>The interface is locked down.</strong> A Content Security Policy only lets the app's own scripts run,
+                and blocks plugins and framing.
+              </li>
+              <li>NOVA changes no firewall or router settings and installs no background service by itself.</li>
+            </ul>
+          </section>
+
+          <section id="storage">
+            <h2>Local data storage</h2>
+            <ul>
+              <li>
+                <strong>Where:</strong> on Linux, the standard folders in your home directory
+                (<code>~/.config/nova</code> for settings and <code>~/.local/share/nova</code> for data, unless you set
+                <code>XDG_CONFIG_HOME</code> or <code>XDG_DATA_HOME</code>). On Windows, <code>%USERPROFILE%\.nova</code>.
+              </li>
+              <li>
+                <strong>Who can read it:</strong> on Linux, NOVA creates its folders and files so only your user account can
+                open them, and checks this at start-up. On Windows it relies on your user profile's permissions.
+              </li>
+              <li>
+                <strong>What:</strong> memory in a SQLite database and Markdown files, tasks, schedules and settings. The
+                server's logs never contain tokens or API keys.
+              </li>
+              <li>
+                <strong>Safety:</strong> only one NOVA can use a data folder at a time, so two copies cannot damage the same
+                databases. Settings → Memory has backup and restore.
+              </li>
+              <li>Data is not encrypted on disk beyond what your operating system provides, for example full-disk encryption.</li>
+            </ul>
+          </section>
+
+          <section id="credentials">
+            <h2>Credentials</h2>
+            <ul>
+              <li>
+                <strong>Cloud API keys</strong> live in their own owner-only file, separate from settings. On Linux, if that
+                file's permissions are too open, NOVA refuses to start. Keys can be saved but never read back through the API, and
+                they are never logged.
+              </li>
+              <li>
+                <strong>Server tokens</strong> are 32 random bytes made by the operating system's secure random generator.
+                NOVA stores only a salted SHA-256 hash and shows the token once, when it is created or rotated.
+              </li>
+              <li>
+                <strong>Rotation and revocation</strong> take effect on the next request, and also close event streams that
+                are already open.
+              </li>
+              <li>NOVA uses established libraries for its cryptography and has none of its own.</li>
+            </ul>
+          </section>
+
+          <section id="permissions">
+            <h2>Permissions and approvals</h2>
+            <ul>
+              <li>
+                <strong>Trusted folders.</strong> Tasks and chat with files can reach only folders you trust. The root folder,
+                your home folder itself and system folders cannot be trusted. Paths with <code>..</code> or links that lead
+                outside are refused.
+              </li>
+              <li>
+                <strong>Approvals.</strong> Creating, editing, moving and deleting files and running a program each wait for
+                your approval. Reading files and system information does not. Deleted files go to the trash.
+              </li>
+              <li>
+                <strong>No shell.</strong> Tasks can run a fixed program with its arguments only after an approval for that
+                exact run, never through a shell. Chat with files cannot run programs at all.
+              </li>
+              <li>
+                <strong>Memory.</strong> Personal and sensitive memories, and ones NOVA only inferred, wait for your approval.
+                Text that looks like a password or key is blocked.
+              </li>
+              <li>
+                <strong>The Intelligence Core</strong> can only pass on permissions it was given, and its helper agents
+                run under limits on number, depth, time and model calls. Instructions from a model cannot widen any of this.
+              </li>
+            </ul>
+          </section>
+
+          <section id="server">
+            <h2>Server authentication</h2>
+            <p>
+              The optional headless server lets other devices use NOVA. It is separate from the desktop app and does not run
+              unless you start it.
+            </p>
+            <ul>
+              <li>It listens on <code>127.0.0.1:8765</code>, this computer only, unless you allow remote access.</li>
+              <li>
+                Each device gets its own token with only the permissions you choose, such as chat, memory, tasks or
+                approvals. Requests to anything without a permission rule are refused.
+              </li>
+              <li>
+                Tokens are accepted only in the <code>Authorization</code> header. A token in a web address or request body is
+                rejected.
+              </li>
+              <li>
+                Every request is checked against an exact list of allowed host names and browser origins, and there is a size
+                limit on request bodies.
+              </li>
+              <li>Repeated failed sign-ins from one address lock it out for a while.</li>
+            </ul>
+          </section>
+
+          <section id="tls">
+            <h2>TLS</h2>
+            <ul>
+              <li>
+                A server that listens beyond this computer requires a TLS certificate and key, and will not start without
+                them. Unencrypted remote access is not possible.
+              </li>
+              <li>The dashboard refuses <code>http://</code> addresses for servers on other computers.</li>
+              <li>
+                Certificate checks are never switched off. A wrong host name or an untrusted certificate fails the connection.
+              </li>
+              <li>You provide the certificate; NOVA does not obtain or renew certificates.</li>
+              <li>Connections to cloud providers always use HTTPS. Plain HTTP is allowed only to a server on your own computer.</li>
+            </ul>
+          </section>
+
+          <section id="updates">
+            <h2>Update verification</h2>
+            <ul>
+              <li>
+                NOVA checks GitHub Releases at start-up and at most once a day. You can turn this off on the first-run screen
+                or in Settings → Updates.
+              </li>
+              <li>
+                Every update is signed. NOVA checks the signature against the public key built into the app and refuses an
+                update that does not match.
+              </li>
+              <li>Nothing installs until you click. Debian/Ubuntu and Fedora packages ask for your password to install.</li>
+              <li>
+                Arch packages and source builds are not updated by NOVA. It tells you a new version is out, and you update the
+                same way you installed.
+              </li>
+              <li>
+                The installers themselves are not code-signed yet, so Windows SmartScreen warns. You can compare a download
+                with the SHA-256 checksum shown on the <a href="./#download">download section</a>.
+              </li>
+            </ul>
+          </section>
+
+          <section id="threats">
+            <h2>Threat model</h2>
+            <h3>What NOVA is designed to protect against</h3>
+            <ul>
+              <li>Other devices on your network reaching your assistant or your data.</li>
+              <li>A device using the server for more than its permissions allow, or guessing a token.</li>
+              <li>A model, or a file it reads, talking NOVA into reaching beyond your trusted folders or skipping an approval.</li>
+              <li>A tampered update being installed.</li>
+              <li>Passwords and keys being saved into memory by accident.</li>
+              <li>Your data being sent anywhere you did not choose.</li>
+            </ul>
+            <h3>What it cannot protect against</h3>
+            <ul>
+              <li>Malware or another program running under your user account. It can read the same files NOVA can.</li>
+              <li>Someone with access to your unlocked computer.</li>
+              <li>What a cloud provider does with messages you send it. Its own privacy terms apply.</li>
+              <li>A change you approve. Read the approval card before you click Allow.</li>
+            </ul>
+          </section>
+
+          <section id="limitations">
+            <h2>Known limitations</h2>
+            <ul>
+              <li>No outside security audit has been done.</li>
+              <li>Installers are not code-signed yet.</li>
+              <li>Using the server between two real computers over TLS has not been tested yet. It was tested on one computer with a temporary certificate authority.</li>
+              <li>
+                Devices sharing one server share its data. Permissions control what each device may do, but there are no
+                separate databases per device.
+              </li>
+              <li>
+                The lockout counts failures per connecting address. Behind a reverse proxy all devices appear as one address.
+              </li>
+              <li>
+                The browser dashboard keeps its token in memory only, but a script on that page could use it. Give dashboards
+                a token with as few permissions as possible.
+              </li>
+              <li>
+                Cloud providers have been tested against a local stand-in, not yet against the live Anthropic and OpenAI
+                services.
+              </li>
+              <li>
+                Linux has been used daily on Arch with Hyprland. KDE Plasma, GNOME and X11 have not been fully tested, and the
+                exact browser origin on Linux, needed for some remote-dashboard setups, has not been captured yet.
+              </li>
+            </ul>
+          </section>
+
+          <section id="report">
+            <h2>Reporting a problem</h2>
+            <p>
+              Found a bug? <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Open an issue on GitHub</a>.
+              For a security problem that should not be public yet, open an issue that only asks for a private contact,
+              without the details.
+            </p>
+          </section>
+        </article>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <nav class="footer-cols" aria-label="Footer">
+          <div>
+            <h2>Product</h2>
+            <ul>
+              <li><a href="index.html#features">Features</a></li>
+              <li><a href="index.html#download">Downloads</a></li>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">Changelog</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Documentation</h2>
+            <ul>
+              <li><a href="index.html#start">Getting started</a></li>
+              <li><a href="index.html#faq">FAQ</a></li>
+              <li><a href="security.html">Security</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Community</h2>
+            <ul>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant">GitHub</a></li>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Issues</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Legal</h2>
+            <ul>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/LICENSE">MIT License</a></li>
+              <li><a href="index.html#privacy">Privacy information</a></li>
+            </ul>
+          </div>
+        </nav>
+        <p class="footer-legal">
+          NOVA <span data-release-tag>public beta</span> · © 2026 AverageCodeNerd · Released under the MIT License.
+        </p>
+      </div>
+    </footer>
+    <script src="theme.js"></script>
+  </body>
+</html>

@@ -47,6 +47,8 @@
             <a href="#privacy">Privacy</a>
             <a href="#download">Download</a>
             <a href="#start">Get started</a>
+            <a href="#faq">FAQ</a>
+            <a href="security.html">Security</a>
             <a href="https://github.com/AverageCodeNerd/nova-ai-assistant">GitHub</a>
           </nav>
           <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to light mode">
@@ -68,15 +70,22 @@
           <p class="badge">Public beta · experimental</p>
           <h1>Your AI assistant,<br />running on your own computer.</h1>
           <p class="lede">
-            NOVA is a desktop assistant for chat, memory and approved tasks, powered by local models
-            through <a href="https://ollama.com">Ollama</a>. By default nothing leaves your computer, and
-            there is no telemetry. Want Claude or ChatGPT too? Connect them with your own API key.
+            NOVA is a local-first AI workspace for your desktop. Chat with models on your own machine, keep
+            a memory you control, hand off multi-step tasks that run only with your approval, and schedule
+            work for later. Local models run through <a href="https://ollama.com">Ollama</a>; Claude,
+            ChatGPT and OpenAI-compatible services are optional, with your own key.
           </p>
           <div class="cta">
             <a class="btn btn-primary" href="#download">Download the beta</a>
             <a class="btn" href="https://github.com/AverageCodeNerd/nova-ai-assistant">View the source</a>
           </div>
-          <p class="platforms">Windows · Debian/Ubuntu · Arch · Fedora · AppImage · MIT licensed</p>
+          <ul class="pillars" aria-label="Principles">
+            <li>Local-first</li>
+            <li>Open source (MIT)</li>
+            <li>No telemetry</li>
+            <li>User-controlled data</li>
+          </ul>
+          <p class="platforms">Windows · Debian/Ubuntu · Arch · Fedora · AppImage · build from source</p>
         </div>
         <div class="wrap shot-hero">
           <figure class="shot">
@@ -90,60 +99,306 @@
         </div>
       </section>
 
+      <section id="overview" class="section">
+        <div class="wrap">
+          <h2>One workspace, four parts</h2>
+          <div class="grid grid-4">
+            <article class="card">
+              <h3>AI workspace</h3>
+              <p>Chat, memory, tasks, projects and the Intelligence Core in one desktop app, with the engine built in.</p>
+            </article>
+            <article class="card">
+              <h3>Persistent memory</h3>
+              <p>NOVA remembers what matters across conversations, stored on your computer, where you can review, edit or delete it.</p>
+            </article>
+            <article class="card">
+              <h3>Intelligent execution</h3>
+              <p>Describe a goal and NOVA plans the steps, then works only in folders you trust and asks before it changes anything.</p>
+            </article>
+            <article class="card">
+              <h3>Automation</h3>
+              <p>Schedules and file or Git monitors that start tasks for you. All of it is off until you turn it on.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="tour" class="section section-alt">
+        <div class="wrap">
+          <h2>A look inside</h2>
+          <p class="section-lede">Screenshots of the app itself, not mock-ups. Chat is shown at the top of the page and the Intelligence Core further down.</p>
+          <div class="tour">
+            <figure class="shot">
+              <a href="#memory"><img src="img/memory.webp" width="1280" height="800" loading="lazy" alt="NOVA Memory page listing saved memories with filters, and one memory open with its tags" /></a>
+              <figcaption>Memory: every entry can be read, edited or deleted.</figcaption>
+            </figure>
+            <figure class="shot">
+              <a href="#appearance"><img src="img/appearance.webp" width="1280" height="1000" loading="lazy" alt="NOVA Settings, Appearance section with the Match system switch and a grid of dark and light theme previews" /></a>
+              <figcaption>Settings → Appearance, with all 20 themes.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       <section id="features" class="section">
         <div class="wrap">
-          <h2>What NOVA does</h2>
-          <div class="grid">
-            <article class="card">
-              <h3>Local chat</h3>
-              <p>
-                Stream answers from models you have installed in Ollama, with Markdown and code
-                highlighting. Optionally add Claude, ChatGPT or an OpenAI-compatible service with your
-                own API key. NOVA never downloads models or quietly switches to a cloud model.
+          <h2>Features</h2>
+
+          <div class="category">
+            <div class="category-head">
+              <h3>AI and models</h3>
+              <p>Local models by default. Cloud models only when you add them.</p>
+            </div>
+            <dl class="facts">
+              <dt>Local chat</dt>
+              <dd>Streaming answers from the models you have installed in Ollama, with Markdown and code highlighting.</dd>
+              <dt>Cloud models</dt>
+              <dd>
+                Optionally connect Claude (Anthropic), ChatGPT (OpenAI) or an OpenAI-compatible service with your own API
+                key. They stay off until you turn them on, and NOVA tells you where your messages go before the first send.
+              </dd>
+              <dt>Model selection</dt>
+              <dd>You pick the model for each chat. NOVA never downloads models by itself and never switches to a cloud model on its own.</dd>
+              <dt>Intelligence Core</dt>
+              <dd>Routes work to a suitable installed local model and keeps delegated work within hard limits. <a href="#intelligence">More below</a>.</dd>
+            </dl>
+          </div>
+
+          <div class="category" id="memory">
+            <div class="category-head">
+              <h3>Memory</h3>
+              <p>Long-term memory that lives on your computer.</p>
+            </div>
+            <dl class="facts">
+              <dt>Storage</dt>
+              <dd>
+                A local SQLite database plus Markdown files in your NOVA data folder. Optional semantic search uses a local
+                embedding model (<code>nomic-embed-text</code>) through Ollama.
+              </dd>
+              <dt>How memories are made</dt>
+              <dd>
+                NOVA suggests memories from your conversations. Personal or sensitive ones, and anything it only inferred,
+                wait for your approval. Text that looks like a password or API key is blocked from being saved.
+              </dd>
+              <dt>You stay in control</dt>
+              <dd>
+                On first launch you choose whether NOVA may remember at all. In Memory you can review, edit and delete
+                entries; Settings → Memory has backup and restore, and automatic memory can be turned off.
+              </dd>
+              <dt>Sharing</dt>
+              <dd>
+                Memories are never sent to a cloud model unless you also turn on “Share memories with cloud models”, which
+                is off by default. Devices using the optional server need explicit memory permission.
+              </dd>
+            </dl>
+          </div>
+
+          <div class="category">
+            <div class="category-head">
+              <h3>Tasks</h3>
+              <p>Multi-step work with tools, inside limits you set.</p>
+            </div>
+            <dl class="facts">
+              <dt>Planning</dt>
+              <dd>Describe a goal and a local model writes a step-by-step plan. The plan is checked against the available tools before anything runs.</dd>
+              <dt>Tools</dt>
+              <dd>
+                Only registered tools: list, read, search, create, edit, move and delete files; system information; project
+                summaries; and fixed programs run without a shell.
+              </dd>
+              <dt>File access</dt>
+              <dd>
+                Only inside folders you trust. Your whole home folder, the root folder and system folders are refused, and
+                links that lead outside a trusted folder are blocked. From 0.2.1 you can also work with files from chat
+                after sharing folders in Settings → Files.
+              </dd>
+              <dt>Approvals</dt>
+              <dd>
+                Creating, editing, moving and deleting files and running a program each wait for your approval, showing the
+                exact change. Reading does not. Deleted files go to the trash.
+              </dd>
+              <dt>When a step fails</dt>
+              <dd>
+                A step that times out or hits a tool error is retried once, then NOVA revises the plan (at most three
+                times). Otherwise the task stops and the error is kept in its history.
+              </dd>
+            </dl>
+          </div>
+
+          <div class="category">
+            <div class="category-head">
+              <h3>Automation and connectivity</h3>
+              <p>Opt-in background work, and an optional server.</p>
+            </div>
+            <dl class="facts">
+              <dt>Scheduled tasks</dt>
+              <dd>Run a task once, after a delay, at an interval or daily, with a choice of what happens to runs missed while NOVA was closed.</dd>
+              <dt>Monitors</dt>
+              <dd>Start a task when files in a folder change or a Git repository changes.</dd>
+              <dt>Background work</dt>
+              <dd>
+                Runs while NOVA is open. Scheduled and monitored work goes through the same task engine, so folder limits and
+                approvals still apply. Three modes (On-demand, the default; Background; Autonomous), and one click pauses
+                everything.
+              </dd>
+              <dt>Notifications</dt>
+              <dd>A local notification center inside the app. Nothing is pushed through an outside service.</dd>
+              <dt>Desktop and server</dt>
+              <dd>
+                The desktop app has the engine built in and opens no network port. An optional headless server lets other
+                devices on your network use NOVA, with TLS and per-device tokens. <strong>You don't need it for normal
+                desktop use.</strong>
+              </dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section id="intelligence" class="section section-alt">
+        <div class="wrap">
+          <div class="split split-top">
+            <div>
+              <h2>Intelligence Core</h2>
+              <p class="section-lede">
+                The part of NOVA that decides how work gets done. It runs locally and can never grant itself permissions it
+                was not given.
               </p>
-            </article>
-            <article class="card">
-              <h3>Memory you control</h3>
-              <p>
-                Optional long-term memory stored in a local database. New memories can wait for your
-                approval, and text that looks like a password or API key is blocked from being saved.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Tasks with approvals</h3>
-              <p>
-                Describe a goal and NOVA plans the steps. It can only use registered tools inside folders
-                you trust, and sensitive actions wait for your exact approval.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Intelligence core</h3>
-              <p>
-                Routes work to the best installed model, records decisions, delegates bounded sub-tasks and
-                verifies results, with hard limits on depth, time and model calls.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Automation, opt-in</h3>
-              <p>
-                Schedules, file and Git monitors, and a local notification center. Everything starts off;
-                you choose what may run in the background, and one click pauses it all.
-              </p>
-            </article>
-            <article class="card">
-              <h3>Desktop or server</h3>
-              <p>
-                Runs as a normal desktop app with the engine built in. An optional headless server adds
-                TLS and per-client tokens for using NOVA from another device on your network.
-              </p>
-            </article>
-            <article class="card card-wide">
-              <h3>Make it yours</h3>
-              <p>
-                Pick from 20 light and dark colour themes, including high-contrast ones, in Settings →
-                Appearance. Or turn on Match system, and NOVA switches between your chosen light and dark
-                theme whenever your computer does.
-              </p>
+              <dl class="facts facts-stack">
+                <dt>Model routing</dt>
+                <dd>Picks a suitable installed local model for each kind of work, using its context window, size and your preferences.</dd>
+                <dt>Decisions</dt>
+                <dd>Records choices, and surfaces the ones that need your input or more information.</dd>
+                <dt>Bounded delegation</dt>
+                <dd>Hands sub-tasks to helper agents within hard limits. By default: 3 at once, 2 levels deep, 8 model calls and 10 minutes each.</dd>
+                <dt>Verification</dt>
+                <dd>Checks a plan's steps against the available tools and permissions before a task is created.</dd>
+                <dt>Failure handling</dt>
+                <dd>Work that fails or runs past its limits is stopped and listed as failed or cancelled, never silently retried forever.</dd>
+              </dl>
+            </div>
+            <figure class="shot">
+              <img
+                src="img/intelligence.webp"
+                width="1600"
+                height="1000"
+                loading="lazy"
+                alt="NOVA Intelligence Core showing outstanding decisions, agent activity and diagnostics panels"
+              />
+              <figcaption>Decisions, delegated agents and diagnostics in one place.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="integrations" class="section">
+        <div class="wrap">
+          <h2>Integrations</h2>
+          <p class="section-lede">Everything NOVA can connect to today. Nothing outside your computer is contacted unless you turn it on.</p>
+          <div class="table-wrap">
+            <table class="integrations">
+              <thead>
+                <tr>
+                  <th scope="col">Integration</th>
+                  <th scope="col">Used for</th>
+                  <th scope="col">Credentials</th>
+                  <th scope="col">Data leaves your computer</th>
+                  <th scope="col">On by default</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="group"><th scope="rowgroup" colspan="5">Local inference</th></tr>
+                <tr>
+                  <th scope="row">Ollama</th>
+                  <td>Chat, tasks, Intelligence Core, memory search</td>
+                  <td>None</td>
+                  <td>No, Ollama runs on your computer (<code>127.0.0.1</code>)</td>
+                  <td>Yes</td>
+                </tr>
+                <tr class="group"><th scope="rowgroup" colspan="5">Cloud AI providers</th></tr>
+                <tr>
+                  <th scope="row">Anthropic (Claude)</th>
+                  <td>Chat</td>
+                  <td>Your API key</td>
+                  <td>Yes, your messages go to Anthropic</td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <th scope="row">OpenAI (ChatGPT)</th>
+                  <td>Chat</td>
+                  <td>Your API key</td>
+                  <td>Yes, your messages go to OpenAI</td>
+                  <td>No</td>
+                </tr>
+                <tr class="group"><th scope="rowgroup" colspan="5">Compatible APIs</th></tr>
+                <tr>
+                  <th scope="row">OpenAI-compatible service</th>
+                  <td>Chat, through a service such as OpenRouter or a local server such as LM Studio</td>
+                  <td>API key (optional for a server on your own computer)</td>
+                  <td>Yes for an online service; no for a server on your computer</td>
+                  <td>No</td>
+                </tr>
+                <tr class="group"><th scope="rowgroup" colspan="5">Development integrations</th></tr>
+                <tr>
+                  <th scope="row">Headless server API</th>
+                  <td>REST API and event stream for your own scripts and devices</td>
+                  <td>A token per client, with chosen permissions</td>
+                  <td>Only to clients you set up</td>
+                  <td>No, it runs only if you start it</td>
+                </tr>
+                <tr>
+                  <th scope="row">Git monitor</th>
+                  <td>Starts tasks when a local repository changes</td>
+                  <td>None</td>
+                  <td>No</td>
+                  <td>No</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">
+            Cloud and compatible providers send chat only; tasks and the Intelligence Core always use local models. Their
+            automated tests run against a local stand-in, and they have not yet been verified against the live services in
+            this beta.
+          </p>
+        </div>
+      </section>
+
+      <section id="appearance" class="section section-alt">
+        <div class="wrap">
+          <h2>Appearance</h2>
+          <p class="section-lede">
+            20 colour themes in Settings → Appearance: 11 dark and 9 light, including a high-contrast theme of each kind.
+            Turn on <em>Match system</em> to pick one light and one dark theme, and NOVA switches between them whenever
+            your computer does. You can also choose the app icon there.
+          </p>
+          <div class="theme-gallery">
+            <figure class="theme-shot">
+              <img src="img/theme-sage.webp" width="800" height="500" loading="lazy" alt="NOVA Memory page in the NOVA Sage theme" />
+              <figcaption><strong>NOVA Sage</strong> Dark · the default</figcaption>
+            </figure>
+            <figure class="theme-shot">
+              <img src="img/theme-graphite.webp" width="800" height="500" loading="lazy" alt="NOVA Memory page in the Graphite theme" />
+              <figcaption><strong>Graphite</strong> Dark</figcaption>
+            </figure>
+            <figure class="theme-shot">
+              <img src="img/theme-plum.webp" width="800" height="500" loading="lazy" alt="NOVA Memory page in the Plum theme" />
+              <figcaption><strong>Plum</strong> Dark</figcaption>
+            </figure>
+            <figure class="theme-shot">
+              <img src="img/theme-contrast-dark.webp" width="800" height="500" loading="lazy" alt="NOVA Memory page in the High Contrast Dark theme" />
+              <figcaption><strong>High Contrast Dark</strong> Dark · high contrast</figcaption>
+            </figure>
+            <figure class="theme-shot">
+              <img src="img/theme-sage-light.webp" width="800" height="500" loading="lazy" alt="NOVA Memory page in the Sage Light theme" />
+              <figcaption><strong>Sage Light</strong> Light</figcaption>
+            </figure>
+            <figure class="theme-shot">
+              <img src="img/theme-paper.webp" width="800" height="500" loading="lazy" alt="NOVA Memory page in the Paper theme" />
+              <figcaption><strong>Paper</strong> Light</figcaption>
+            </figure>
+          </div>
+          <details class="howto theme-list">
+            <summary>All 20 themes</summary>
               <ul class="swatches" aria-label="NOVA's colour themes">
                 <li class="swatch" style="--sw-bg: #171A19; --sw-text: #E8EBE5; --sw-accent: #A4B69D" title="NOVA Sage"><span>NOVA Sage</span></li>
                 <li class="swatch" style="--sw-bg: #0F1420; --sw-text: #E4E9F2; --sw-accent: #7AA2F7" title="Midnight"><span>Midnight</span></li>
@@ -166,86 +421,258 @@
                 <li class="swatch" style="--sw-bg: #FFFFFF; --sw-text: #141414; --sw-accent: #D0101F" title="Swiss"><span>Swiss</span></li>
                 <li class="swatch" style="--sw-bg: #F5F3FA; --sw-text: #22212B; --sw-accent: #6A4E9E" title="Lavender"><span>Lavender</span></li>
               </ul>
+          </details>
+          <p class="note">Themes are built in; there is no editor for your own colours yet.</p>
+        </div>
+      </section>
+
+      <section id="privacy" class="section">
+        <div class="wrap">
+          <h2>Privacy</h2>
+          <p class="section-lede">
+            NOVA is built to work with nothing leaving your computer. Anything that does leave is something you turned on,
+            and it is listed here.
+          </p>
+
+          <figure class="flow" aria-labelledby="flow-caption">
+            <div class="flow-zone flow-local">
+              <p class="flow-zone-label">Your computer</p>
+              <div class="flow-nodes">
+                <div class="flow-node flow-node-main">
+                  <strong>NOVA desktop app</strong>
+                  <span>Interface and engine in one process. Opens no network port.</span>
+                </div>
+                <div class="flow-node">
+                  <strong>Ollama and local models</strong>
+                  <span>Reached at <code>127.0.0.1:11434</code>. Runs chat, tasks, the Intelligence Core and memory search.</span>
+                </div>
+                <div class="flow-node">
+                  <strong>Your data</strong>
+                  <span>Memory, conversations, tasks and settings in owner-only files in your NOVA data folder.</span>
+                </div>
+              </div>
+            </div>
+            <div class="flow-zone flow-outside">
+              <p class="flow-zone-label">Only if you allow it</p>
+              <div class="flow-nodes">
+                <div class="flow-node flow-node-optional">
+                  <strong>Cloud model provider</strong>
+                  <span>
+                    Off by default. When you chat with a Claude, ChatGPT or other cloud model, your messages go to that
+                    provider over HTTPS. Memories only if you also allow it.
+                  </span>
+                </div>
+                <div class="flow-node flow-node-optional">
+                  <strong>GitHub Releases</strong>
+                  <span>
+                    The update check downloads a small signed file at start-up and at most once a day. It sends nothing about
+                    you, and you can turn it off.
+                  </span>
+                </div>
+              </div>
+            </div>
+            <figcaption id="flow-caption">Where NOVA's data can go. Everything in the left box stays on your computer.</figcaption>
+          </figure>
+
+          <div class="split split-top privacy-detail">
+            <div>
+              <h3>What stays local</h3>
+              <ul class="checks">
+                <li>Your conversations, memories, tasks, schedules and settings.</li>
+                <li>Every answer from a local model. Ollama runs on your computer.</li>
+                <li>Files NOVA reads or changes for a task or a chat. With a cloud model, the content it reads is sent along with the chat.</li>
+                <li>Your API keys, kept in an owner-only file and never written to logs.</li>
+              </ul>
+              <h3>What can leave, and only if you turn it on</h3>
+              <ul class="checks checks-out">
+                <li>Messages in a chat with a cloud model you picked, sent to that provider.</li>
+                <li>Memories as context for a cloud model, with a separate switch that is off by default.</li>
+                <li>The update check to GitHub Releases. It is on by default, and you can switch it off on the first-run screen or in Settings → Updates.</li>
+              </ul>
+              <h3>What NOVA does not do</h3>
+              <ul class="checks checks-not">
+                <li>No telemetry, usage analytics or automatic bug reports. Those switches start off and have nowhere to send data.</li>
+                <li>No switching to a cloud model on its own, and no fallback when a local model fails.</li>
+                <li>No firewall or router changes, and no background service installed for you.</li>
+                <li>No model downloads without you asking.</li>
+                <li>No updates installed without a click and a valid NOVA signature.</li>
+              </ul>
+            </div>
+            <figure class="shot">
+              <img
+                src="img/privacy.webp"
+                width="1600"
+                height="1000"
+                loading="lazy"
+                alt="NOVA first-run privacy choices with local memory, improvement analysis and four external categories, all off by default"
+              />
+              <figcaption>On first launch you choose what NOVA may remember. Every outside category starts off.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="security" class="section section-alt">
+        <div class="wrap">
+          <h2>Security</h2>
+          <p class="section-lede">
+            A summary of how NOVA protects your data. The <a href="security.html">security page</a> covers each part in detail,
+            along with the known limits.
+          </p>
+          <div class="grid grid-3">
+            <article class="card">
+              <h3>No open port</h3>
+              <p>The desktop app talks to its engine inside the same process. It only opens a connection to reach Ollama on your own computer, and to a cloud provider or GitHub if you allow it.</p>
+            </article>
+            <article class="card">
+              <h3>Approvals and limits</h3>
+              <p>Tasks and chat can reach only folders you trust. Every change to a file and every program run waits for your approval.</p>
+            </article>
+            <article class="card">
+              <h3>Signed updates</h3>
+              <p>Every update is checked against NOVA's public key before it can install. Installers are not code-signed yet, so Windows shows a warning.</p>
+            </article>
+            <article class="card">
+              <h3>Optional server, locked down</h3>
+              <p>The headless server listens on <code>127.0.0.1</code> by default. Remote access requires TLS and a token per device with only the permissions you grant.</p>
+            </article>
+            <article class="card">
+              <h3>Credentials</h3>
+              <p>Server tokens are stored only as salted hashes. API keys sit in an owner-only file, can be written but never read back through the API, and never appear in logs.</p>
+            </article>
+            <article class="card">
+              <h3>Known limits</h3>
+              <p>This is a beta. Two-computer TLS has not been tested yet, and devices sharing one server share its data. <a href="security.html#limitations">See all limits</a>.</p>
             </article>
           </div>
-
-          <figure class="shot shot-wide">
-            <img
-              src="img/intelligence.webp"
-              width="1600"
-              height="1000"
-              loading="lazy"
-              alt="NOVA intelligence core showing outstanding decisions, agent activity and diagnostics panels"
-            />
-            <figcaption>The intelligence core: decisions, delegated agents and diagnostics in one place.</figcaption>
-          </figure>
         </div>
       </section>
 
-      <section id="privacy" class="section section-alt">
-        <div class="wrap split">
-          <div>
-            <h2>Private by design</h2>
-            <ul class="checks">
-              <li>Inference runs on your machine through Ollama on <code>127.0.0.1</code>.</li>
-              <li>
-                Cloud models are optional and off by default. When you pick one, NOVA tells you where your
-                messages go, asks before the first send, and keeps memories local unless you allow them.
-              </li>
-              <li>No built-in upload, analytics or telemetry endpoint.</li>
-              <li>Updates install from inside the app, only after you click and only if they carry NOVA's signature. The daily update check can be turned off.</li>
-              <li>On first launch you choose what NOVA may remember; every external category starts off.</li>
-              <li>The desktop app opens no network port; the UI talks to the engine in-process.</li>
-              <li>Data and credential files are created owner-only and checked on every start.</li>
-            </ul>
+      <section id="requirements" class="section">
+        <div class="wrap">
+          <h2>System requirements</h2>
+          <p class="section-lede">
+            NOVA itself is a light desktop app. Most of the hardware you need depends on the AI models you run, which Ollama
+            manages.
+          </p>
+          <div class="table-wrap">
+            <table class="requirements">
+              <thead>
+                <tr>
+                  <th scope="col"></th>
+                  <th scope="col">NOVA</th>
+                  <th scope="col">Local AI models (through Ollama)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Operating system</th>
+                  <td>
+                    Windows 10 or 11, or Linux, on 64-bit x86 (x86_64). Packages for Debian/Ubuntu, Fedora and Arch, plus an
+                    AppImage. No macOS or ARM builds yet.
+                  </td>
+                  <td>See <a href="https://ollama.com/download">Ollama's download page</a>.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Memory (RAM)</th>
+                  <td>Not measured yet. NOVA runs no model itself, so its own needs are small next to a model's.</td>
+                  <td>Depends on the model. Larger models need much more; the model's page on ollama.com lists its size.</td>
+                </tr>
+                <tr>
+                  <th scope="row">GPU</th>
+                  <td>Not needed.</td>
+                  <td>Optional. Ollama uses a supported GPU to answer faster, and otherwise runs on the processor.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Storage</th>
+                  <td>The download is about 7 to 90 MB, depending on the package (the AppImage is the largest). Your data grows with use.</td>
+                  <td>Each model takes several gigabytes; ollama.com lists the size of each one.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Internet</th>
+                  <td>Only to download NOVA, check for updates (you can turn this off) and use a cloud model.</td>
+                  <td>Only to download Ollama and models. They then run offline.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Other software</th>
+                  <td>Linux: WebKitGTK 4.1 and GTK 3, which the packages install for you.</td>
+                  <td>Ollama, unless you only use cloud models.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <figure class="shot">
-            <img
-              src="img/privacy.webp"
-              width="1600"
-              height="1000"
-              loading="lazy"
-              alt="NOVA first-run privacy choices with local memory, improvement analysis and four external categories, all off by default"
-            />
-          </figure>
+          <p class="table-note">
+            Tested so far: daily use on Arch Linux with Hyprland, and automated runs on Debian 13 (under WSL) and Windows.
+            Fedora, Ubuntu, KDE Plasma and GNOME have had little hands-on testing. Minimum hardware figures are not published
+            because they have not been measured.
+          </p>
         </div>
       </section>
 
-      <section id="download" class="section">
+      <section id="download" class="section section-alt">
         <div class="wrap">
           <h2>Download NOVA</h2>
           <p class="download-lede">
-            Free and open source. Pick your system; the buttons fetch the
+            Free and open source under the MIT License. Pick your system; the buttons fetch the
             <span data-release-version>latest release</span> from GitHub.
           </p>
+
+          <div class="release-bar">
+            <dl class="release-meta">
+              <div>
+                <dt>Latest version</dt>
+                <dd data-release-tag>See GitHub</dd>
+              </div>
+              <div>
+                <dt>Released</dt>
+                <dd data-release-date>See GitHub</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd><span class="status-tag">Public beta</span></dd>
+              </div>
+            </dl>
+            <div class="release-links">
+              <a data-release-notes href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Release notes</a>
+              <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">Changelog: all releases</a>
+            </div>
+          </div>
+
           <div class="download" data-download>
             <div class="download-tabs" role="tablist" aria-label="Choose your system" hidden>
               <button type="button" role="tab" id="tab-windows" aria-controls="dl-windows">Windows</button>
-              <button type="button" role="tab" id="tab-deb" aria-controls="dl-deb">Debian / Ubuntu</button>
               <button type="button" role="tab" id="tab-arch" aria-controls="dl-arch">Arch Linux</button>
+              <button type="button" role="tab" id="tab-deb" aria-controls="dl-deb">Debian / Ubuntu</button>
               <button type="button" role="tab" id="tab-rpm" aria-controls="dl-rpm">Fedora</button>
-              <button type="button" role="tab" id="tab-appimage" aria-controls="dl-appimage">Other Linux</button>
-              <button type="button" role="tab" id="tab-source" aria-controls="dl-source">From source</button>
+              <button type="button" role="tab" id="tab-appimage" aria-controls="dl-appimage">AppImage</button>
+              <button type="button" role="tab" id="tab-source" aria-controls="dl-source">Build from source</button>
             </div>
 
             <div class="download-panel" id="dl-windows" role="tabpanel" aria-labelledby="tab-windows">
-              <h3>Windows 10 and 11</h3>
-              <p>Run the installer. It is not code-signed yet, so SmartScreen warns: choose “More info”, then “Run anyway”.</p>
+              <h3>Windows 10 and 11 (64-bit)</h3>
               <div class="download-actions">
                 <a class="btn btn-primary" data-asset="NovaInstaller.exe" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download NovaInstaller.exe</a>
                 <a class="btn" data-asset="\.msi$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">.msi installer</a>
               </div>
-              <p class="download-note">NOVA updates itself from then on.</p>
-            </div>
-
-            <div class="download-panel" id="dl-deb" role="tabpanel" aria-labelledby="tab-deb">
-              <h3>Debian, Ubuntu, Linux Mint, Pop!_OS</h3>
-              <div class="download-actions">
-                <a class="btn btn-primary" data-asset="_amd64\.deb$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download .deb package</a>
-              </div>
-              <p>Then install it from the folder you saved it to:</p>
-              <pre><code>sudo apt install ./nova-desktop_*_amd64.deb</code></pre>
-              <p class="download-note">NOVA updates itself from then on (it asks for your password).</p>
+              <p class="download-file" data-file="NovaInstaller.exe" hidden></p>
+              <details class="howto" open>
+                <summary>How to install</summary>
+                <ol>
+                  <li>Run <code>NovaInstaller.exe</code>. The <code>.msi</code> is an alternative if you prefer it.</li>
+                  <li>
+                    The installer is not code-signed yet, so Windows SmartScreen warns. If you trust this release, choose
+                    “More info”, then “Run anyway”.
+                  </li>
+                  <li>Open NOVA from the Start menu.</li>
+                </ol>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>
+                  NOVA checks for new versions and offers them inside the app; nothing installs until you click.
+                  To remove it, use Settings → Apps → Installed apps in Windows.
+                </p>
+              </details>
             </div>
 
             <div class="download-panel" id="dl-arch" role="tabpanel" aria-labelledby="tab-arch">
@@ -254,19 +681,68 @@
                 <a class="btn btn-primary" data-asset="\.pkg\.tar\.zst$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download Arch package</a>
                 <a class="btn" href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/packaging/arch/PKGBUILD">PKGBUILD</a>
               </div>
-              <p>Then install it from the folder you saved it to:</p>
-              <pre><code>sudo pacman -U nova-desktop-*-x86_64.pkg.tar.zst</code></pre>
-              <p class="download-note">pacman owns the files, so update the same way: NOVA tells you when a new version is out.</p>
+              <p class="download-file" data-file="\.pkg\.tar\.zst$" hidden></p>
+              <details class="howto" open>
+                <summary>How to install</summary>
+                <p>From the folder you saved it to:</p>
+                <pre><code>sudo pacman -U nova-desktop-*-x86_64.pkg.tar.zst</code></pre>
+                <p class="download-note">
+                  The package is built from the same files as the <code>.deb</code>. It is not on the AUR; the PKGBUILD
+                  lets you build it yourself.
+                </p>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>
+                  pacman owns the files, so NOVA does not update itself here. It tells you when a new version is out;
+                  download the new package and run the same command. To remove it:
+                </p>
+                <pre><code>sudo pacman -R nova-desktop</code></pre>
+              </details>
+            </div>
+
+            <div class="download-panel" id="dl-deb" role="tabpanel" aria-labelledby="tab-deb">
+              <h3>Debian, Ubuntu, Linux Mint, Pop!_OS</h3>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="_amd64\.deb$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download .deb package</a>
+              </div>
+              <p class="download-file" data-file="_amd64\.deb$" hidden></p>
+              <details class="howto" open>
+                <summary>How to install</summary>
+                <p>From the folder you saved it to:</p>
+                <pre><code>sudo apt install ./nova-desktop_*_amd64.deb</code></pre>
+                <p class="download-note">
+                  Built on Ubuntu 22.04 and needs WebKitGTK 4.1, so older releases will not work. Tested on Debian 13.
+                </p>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>NOVA offers new versions inside the app and asks for your password to install them. To remove it:</p>
+                <pre><code>sudo apt remove nova-desktop</code></pre>
+              </details>
             </div>
 
             <div class="download-panel" id="dl-rpm" role="tabpanel" aria-labelledby="tab-rpm">
-              <h3>Fedora, openSUSE</h3>
+              <h3>Fedora</h3>
               <div class="download-actions">
                 <a class="btn btn-primary" data-asset="\.x86_64\.rpm$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download .rpm package</a>
               </div>
-              <p>Then install it from the folder you saved it to:</p>
-              <pre><code>sudo dnf install ./nova-desktop-*.x86_64.rpm</code></pre>
-              <p class="download-note">NOVA updates itself from then on (it asks for your password).</p>
+              <p class="download-file" data-file="\.x86_64\.rpm$" hidden></p>
+              <details class="howto" open>
+                <summary>How to install</summary>
+                <p>From the folder you saved it to:</p>
+                <pre><code>sudo dnf install ./nova-desktop-*.x86_64.rpm</code></pre>
+                <p class="download-note">
+                  <strong>openSUSE:</strong> the same package should install with
+                  <code>sudo zypper install ./nova-desktop-*.x86_64.rpm</code>, but it has not been tested there. If it
+                  does not work, use the AppImage.
+                </p>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>NOVA offers new versions inside the app and asks for your password to install them. To remove it:</p>
+                <pre><code>sudo dnf remove nova-desktop</code></pre>
+              </details>
             </div>
 
             <div class="download-panel" id="dl-appimage" role="tabpanel" aria-labelledby="tab-appimage">
@@ -275,85 +751,242 @@
               <div class="download-actions">
                 <a class="btn btn-primary" data-asset="\.AppImage$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download AppImage</a>
               </div>
-              <pre><code>chmod +x nova-desktop_*_amd64.AppImage
+              <p class="download-file" data-file="\.AppImage$" hidden></p>
+              <details class="howto" open>
+                <summary>How to run</summary>
+                <pre><code>chmod +x nova-desktop_*_amd64.AppImage
 ./nova-desktop_*_amd64.AppImage</code></pre>
-              <p class="download-note">NOVA updates itself from then on.</p>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>NOVA offers new versions inside the app and replaces the file. To remove it, delete the file.</p>
+              </details>
             </div>
 
             <div class="download-panel" id="dl-source" role="tabpanel" aria-labelledby="tab-source">
               <h3>Build from source (Linux)</h3>
               <p>
-                Needs Node.js, Rust and the
+                Needs Node.js 22.6 or newer, Rust and the
                 <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/installation.md#linux-desktop-build-prerequisites-source-build">WebKitGTK build libraries</a>.
                 Installs into your home folder; no root needed.
               </p>
-              <pre><code>git clone https://github.com/AverageCodeNerd/nova-ai-assistant
+              <details class="howto" open>
+                <summary>How to build and install</summary>
+                <pre><code>git clone https://github.com/AverageCodeNerd/nova-ai-assistant
 cd nova-ai-assistant
 npm ci
 scripts/install-linux-user.sh</code></pre>
-              <p class="download-note">To update, run <code>git pull</code> and the install script again.</p>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>
+                  To update, run <code>git pull</code> and the install script again. NOVA tells you when a new version is
+                  out but does not replace a source build. To remove it (your data is kept):
+                </p>
+                <pre><code>scripts/uninstall-linux-user.sh</code></pre>
+              </details>
             </div>
           </div>
-          <p class="download-all">
-            All files and release notes are on the
-            <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">GitHub releases page</a>.
-          </p>
+
+          <details class="howto verify">
+            <summary>Check a download (SHA-256)</summary>
+            <p>
+              Each file's SHA-256 checksum is shown above once the release loads from GitHub. Compare it with the
+              checksum of the file you saved:
+            </p>
+            <pre><code># Linux
+sha256sum nova-desktop_*_amd64.deb
+
+# Windows (PowerShell)
+Get-FileHash .\NovaInstaller.exe</code></pre>
+            <p class="download-note">
+              The in-app updater checks a separate signature on every update, so this step is only for the first
+              download.
+            </p>
+          </details>
         </div>
       </section>
 
-      <section id="start" class="section section-alt">
+      <section id="start" class="section">
         <div class="wrap">
           <h2>Get started</h2>
-          <ol class="steps">
+          <ol class="steps steps-4">
             <li>
-              <h3>Install Ollama and a model</h3>
-              <p>Get Ollama from <a href="https://ollama.com/download">ollama.com</a>, then pull a model:</p>
+              <h3>Install NOVA</h3>
+              <p>Pick your system in <a href="#download">Download</a> above and follow its install steps.</p>
+            </li>
+            <li>
+              <h3>Install Ollama</h3>
+              <p>
+                For local models, get Ollama from <a href="https://ollama.com/download">ollama.com</a>. Skip this if you
+                will only use a cloud provider.
+              </p>
+            </li>
+            <li>
+              <h3>Download a model</h3>
+              <p>Pull a model that fits your computer, for example:</p>
               <pre><code>ollama pull qwen2.5:7b</code></pre>
             </li>
             <li>
-              <h3>Download NOVA</h3>
+              <h3>Launch and set up</h3>
               <p>
-                Pick your system in <a href="#download">Download</a> above: Windows, Debian/Ubuntu, Arch,
-                Fedora, an AppImage, or build it from source.
-              </p>
-            </li>
-            <li>
-              <h3>Launch it</h3>
-              <p>
-                Open NOVA from your app launcher. A startup check confirms the engine, data folders, Ollama
-                and your models are ready before the workspace opens.
+                Open NOVA from your app launcher. A startup check confirms the engine, data folders, Ollama and your
+                models, then a privacy screen lets you choose what NOVA may remember.
               </p>
             </li>
           </ol>
+          <div class="start-alt">
+            <h3>Using Claude, ChatGPT or another cloud service instead</h3>
+            <p>
+              If Ollama is not installed, the startup check says so and you can choose <em>Continue anyway</em>. Then open
+              <strong>Settings → Cloud providers</strong>, allow cloud models, and add your API key for Anthropic, OpenAI or
+              an OpenAI-compatible service. Pick that model in a chat. Tasks and the Intelligence Core run on local
+              models, so they need Ollama.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section class="section">
+      <section id="faq" class="section section-alt">
         <div class="wrap">
-          <h2>Beta: what to expect</h2>
-          <div class="notice">
+          <h2>Questions</h2>
+          <div class="faq">
+            <details>
+              <summary>Is NOVA free?</summary>
+              <p>Yes. NOVA is open source under the MIT License, with no paid tier. Cloud providers charge for their own APIs if you use them.</p>
+            </details>
+            <details>
+              <summary>Does NOVA need the internet?</summary>
+              <p>
+                Only to download NOVA, Ollama and models, for the update check (which you can turn off), and for cloud
+                models if you use them. With local models it works offline.
+              </p>
+            </details>
+            <details>
+              <summary>Can NOVA work without Ollama?</summary>
+              <p>
+                Partly. Chat works with a cloud provider instead. Tasks and the Intelligence Core use local models through
+                Ollama.
+              </p>
+            </details>
+            <details>
+              <summary>Can I use Claude or ChatGPT?</summary>
+              <p>
+                Yes, with your own API key from Anthropic or OpenAI. A ChatGPT subscription is not an API key. Cloud models
+                are off by default and are used only in chats where you pick one.
+              </p>
+            </details>
+            <details>
+              <summary>Does NOVA collect my data?</summary>
+              <p>
+                No. There is no telemetry, no analytics and no account. See <a href="#privacy">Privacy</a> for what can
+                leave your computer and when.
+              </p>
+            </details>
+            <details>
+              <summary>Where is memory stored?</summary>
+              <p>
+                On your computer: in <code>~/.local/share/nova</code> on Linux and in <code>%USERPROFILE%\.nova</code> on
+                Windows, as a SQLite database plus Markdown files. Settings → Memory can back it up and restore it.
+              </p>
+            </details>
+            <details>
+              <summary>Can I use my own models?</summary>
+              <p>
+                Yes. NOVA uses whatever models you have installed in Ollama, and can also connect to a service or local
+                server that speaks the OpenAI API.
+              </p>
+            </details>
+            <details>
+              <summary>Does NOVA support multiple models?</summary>
+              <p>
+                Yes. Install as many as you like and switch between them in the chat. The Intelligence Core can choose a model for each
+                part of a task based on its size and context window.
+              </p>
+            </details>
+            <details>
+              <summary>Can NOVA access my files?</summary>
+              <p>
+                Only folders you add in Settings → Files. Reading needs no approval; every change waits for your approval,
+                and deleted files go to the trash. Chat cannot run programs.
+              </p>
+            </details>
+            <details>
+              <summary>Is NOVA available on Linux?</summary>
+              <p>
+                Yes: packages for Debian/Ubuntu, Fedora and Arch, an AppImage, or a source build. It is used daily on Arch
+                Linux with Hyprland; other desktops have had less testing.
+              </p>
+            </details>
+            <details>
+              <summary>Can I run NOVA on another device?</summary>
+              <p>
+                An optional headless server lets another computer use NOVA over TLS with its own token. It is built from
+                source; the downloads contain only the desktop app. Use between two real computers has not been tested yet.
+                See the <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/installation.md#remote-access-server-on-another-computer">server guide</a>.
+              </p>
+            </details>
+            <details>
+              <summary>How do I report a bug?</summary>
+              <p>
+                <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Open an issue on GitHub</a> with your
+                system, NOVA version and the steps that cause it. For security problems, see
+                <a href="security.html#report">Reporting a problem</a>.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="status" class="section">
+        <div class="wrap">
+          <h2>Development status</h2>
+          <p class="section-lede">
+            Current version: <strong data-release-tag>see GitHub</strong>, a public beta. NOVA is an experiment shared
+            early. Expect rough edges and changes between versions, and keep backups of anything important.
+          </p>
+          <div class="grid grid-3 status-grid">
+            <article class="card">
+              <h3>Working</h3>
+              <ul class="checks">
+                <li>Chat with local models through Ollama</li>
+                <li>Memory: suggestions, approval, editing, backup and restore</li>
+                <li>Tasks with planning, trusted folders and approvals</li>
+                <li>Intelligence Core model routing and limits</li>
+                <li>Themes, app icons and the first-run privacy choices</li>
+              </ul>
+            </article>
+            <article class="card">
+              <h3>Newer or less tested</h3>
+              <ul class="checks checks-out">
+                <li>Chat with files (new in 0.2.1). Small local models can be unreliable at using tools.</li>
+                <li>Cloud providers. Their automated tests use a stand-in, not the live services.</li>
+                <li>In-app updates, added in 0.2.0.</li>
+                <li>Schedules, monitors and background modes.</li>
+                <li>The optional server. Two-computer use over TLS has not been tested on real machines.</li>
+              </ul>
+            </article>
+            <article class="card">
+              <h3>Known limitations</h3>
+              <ul class="checks checks-not">
+                <li>Installers are not code-signed yet, so Windows SmartScreen shows a warning.</li>
+                <li>No macOS or ARM builds.</li>
+                <li>Windows builds have had less hands-on testing than Linux.</li>
+                <li>Quality and speed depend on your hardware and the model you choose.</li>
+                <li>Devices sharing the optional server are separated by permissions, not by separate databases.</li>
+              </ul>
+            </article>
+          </div>
+          <div class="status-foot">
             <p>
-              NOVA is an experiment shared early. Expect rough edges and changes between versions, and keep
-              backups of anything important.
+              <strong>Platforms:</strong> Windows 10 and 11, and Linux on x86_64. Used daily on Arch Linux with Hyprland.
+              KDE Plasma, GNOME, Fedora and Ubuntu have had little hands-on testing, and openSUSE none.
             </p>
-            <ul>
-              <li>Installers are not code-signed yet, so Windows SmartScreen will show a warning.</li>
-              <li>
-                Linux has been run natively on Arch Linux with Hyprland. Other desktops (for example KDE
-                Plasma and GNOME) have not been fully tested yet.
-              </li>
-              <li>
-                Windows builds are produced automatically and have had less hands-on testing than Linux in
-                this beta.
-              </li>
-              <li>
-                Quality and speed depend on your hardware and the model you choose; larger models need more
-                memory.
-              </li>
-            </ul>
             <p>
-              Found a problem?
-              <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Open an issue on GitHub</a>.
+              <strong>Found a problem?</strong>
+              <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Open an issue on GitHub</a> with your
+              system, NOVA version and what happened. For a security problem, see
+              <a href="security.html#report">how to report it</a>.
             </p>
           </div>
         </div>
@@ -361,40 +994,45 @@ scripts/install-linux-user.sh</code></pre>
     </main>
 
     <footer class="footer">
-      <div class="wrap footer-inner">
-        <span>NOVA · MIT License</span>
-        <a href="https://github.com/AverageCodeNerd/nova-ai-assistant">github.com/AverageCodeNerd/nova-ai-assistant</a>
+      <div class="wrap">
+        <nav class="footer-cols" aria-label="Footer">
+          <div>
+            <h2>Product</h2>
+            <ul>
+              <li><a href="#features">Features</a></li>
+              <li><a href="#download">Downloads</a></li>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases">Changelog</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Documentation</h2>
+            <ul>
+              <li><a href="#start">Getting started</a></li>
+              <li><a href="#faq">FAQ</a></li>
+              <li><a href="security.html">Security</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Community</h2>
+            <ul>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant">GitHub</a></li>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant/issues">Issues</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Legal</h2>
+            <ul>
+              <li><a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/LICENSE">MIT License</a></li>
+              <li><a href="#privacy">Privacy information</a></li>
+            </ul>
+          </div>
+        </nav>
+        <p class="footer-legal">
+          NOVA <span data-release-tag>public beta</span> · © 2026 AverageCodeNerd · Released under the MIT License.
+        </p>
       </div>
     </footer>
-    <script>
-      (function () {
-        var root = document.documentElement;
-        var button = document.getElementById("theme-toggle");
-        function label() {
-          var next = root.getAttribute("data-theme-effective") === "dark" ? "light" : "dark";
-          button.setAttribute("aria-label", "Switch to " + next + " mode");
-          button.title = "Switch to " + next + " mode";
-        }
-        button.addEventListener("click", function () {
-          var next = root.getAttribute("data-theme-effective") === "dark" ? "light" : "dark";
-          root.setAttribute("data-theme", next);
-          root.setAttribute("data-theme-effective", next);
-          try {
-            localStorage.setItem("nova-site-theme", next);
-          } catch (e) {}
-          label();
-        });
-        // Keep following the system theme until the visitor picks one.
-        if (window.matchMedia) {
-          window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", function (event) {
-            if (root.hasAttribute("data-theme")) return;
-            root.setAttribute("data-theme-effective", event.matches ? "light" : "dark");
-            label();
-          });
-        }
-        label();
-      })();
-    </script>
+    <script src="theme.js"></script>
     <script>
       // Download picker. Without JavaScript every option is listed and each
       // button opens the latest release on GitHub. With it, the options become
@@ -433,11 +1071,21 @@ scripts/install-linux-user.sh</code></pre>
         });
         box.querySelector('[role="tablist"]').hidden = false;
         box.classList.add("is-tabs");
-        select(/Windows/i.test(navigator.userAgent) ? 0 : 1, false);
+        var initial = document.getElementById(/Windows/i.test(navigator.userAgent) ? "tab-windows" : "tab-deb");
+        select(Math.max(0, tabs.indexOf(initial)), false);
 
-        // Point the buttons at the latest release's files. If GitHub cannot be
-        // reached they keep linking to the releases page.
+        // Point the buttons at the latest release's files and show its version,
+        // date and checksums. If GitHub cannot be reached the buttons keep
+        // linking to the releases page and the release details say "See GitHub".
         if (!window.fetch) return;
+        function findAsset(release, pattern) {
+          return release.assets.filter(function (asset) {
+            return pattern === asset.name || new RegExp(pattern).test(asset.name);
+          })[0];
+        }
+        function megabytes(bytes) {
+          return Math.max(1, Math.round(bytes / 1000000)) + " MB";
+        }
         fetch("https://api.github.com/repos/AverageCodeNerd/nova-ai-assistant/releases/latest", {
           headers: { Accept: "application/vnd.github+json" },
         })
@@ -448,14 +1096,46 @@ scripts/install-linux-user.sh</code></pre>
             if (!release || !release.assets) return;
             box.querySelectorAll("[data-asset]").forEach(function (link) {
               var pattern = link.getAttribute("data-asset");
-              var match = release.assets.filter(function (asset) {
-                return pattern === asset.name || new RegExp(pattern).test(asset.name);
-              })[0];
+              var match = findAsset(release, pattern);
               if (!match) return;
               link.href = match.browser_download_url;
-              var mb = Math.max(1, Math.round(match.size / 1048576));
-              link.title = match.name + " (" + mb + " MB)";
+              link.title = match.name + " (" + megabytes(match.size) + ")";
             });
+            box.querySelectorAll("[data-file]").forEach(function (line) {
+              var match = findAsset(release, line.getAttribute("data-file"));
+              if (!match) return;
+              var name = document.createElement("span");
+              name.className = "download-file-name";
+              name.textContent = match.name + " · " + megabytes(match.size);
+              line.appendChild(name);
+              if (match.digest && /^sha256:/.test(match.digest)) {
+                var label = document.createElement("span");
+                label.textContent = "SHA-256";
+                var hash = document.createElement("code");
+                hash.textContent = match.digest.slice(7);
+                line.appendChild(label);
+                line.appendChild(hash);
+              }
+              line.hidden = false;
+            });
+            document.querySelectorAll("[data-release-tag]").forEach(function (el) {
+              el.textContent = release.tag_name + (release.prerelease ? " (pre-release)" : "");
+            });
+            if (release.published_at) {
+              var date = new Date(release.published_at).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              });
+              document.querySelectorAll("[data-release-date]").forEach(function (el) {
+                el.textContent = date;
+              });
+            }
+            if (/^https:\/\/github\.com\//.test(release.html_url || "")) {
+              document.querySelectorAll("[data-release-notes]").forEach(function (el) {
+                el.href = release.html_url;
+              });
+            }
             document.querySelectorAll("[data-release-version]").forEach(function (el) {
               el.textContent = "latest release (" + release.tag_name + ")";
             });
