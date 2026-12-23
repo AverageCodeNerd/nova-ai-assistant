@@ -140,7 +140,7 @@ function MessageBubble({
                 },
               }}
             >
-              {message.content || (message.streaming ? "…" : "")}
+              {message.content || (message.streaming ? "…" : isUser ? "" : "_Stopped before replying._")}
             </ReactMarkdown>
           )}
           {message.streaming && <span className="caret" />}

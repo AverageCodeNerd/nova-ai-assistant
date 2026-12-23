@@ -14,6 +14,7 @@ import { StartupGate } from "@/components/layout/StartupGate";
 import { UpdateBanner } from "@/components/layout/UpdateBanner";
 import { UpdateProvider } from "@/state/UpdateContext";
 import { ThemeProvider } from "@/state/ThemeContext";
+import { ConversationProvider } from "@/state/ConversationContext";
 import { ChatPage } from "@/pages/Chat/ChatPage";
 import { TasksPage } from "@/pages/Tasks/TasksPage";
 import { MemoryPage } from "@/pages/Memory/MemoryPage";
@@ -74,7 +75,9 @@ export default function App() {
                 <SchedulerProvider>
                   <MonitorProvider>
                     <NotificationProvider>
-                      <Shell />
+                      <ConversationProvider>
+                        <Shell />
+                      </ConversationProvider>
                     </NotificationProvider>
                   </MonitorProvider>
                 </SchedulerProvider>

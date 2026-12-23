@@ -61,6 +61,7 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
               NOVA runs locally. Choose what it may remember and analyze. Every external
               category starts off, and NOVA contains no built-in upload or telemetry endpoint.
               Cloud AI providers are optional and only used for chats where you pick a cloud model.
+              Your chats are saved on this computer; you can turn that off in Settings → Chats.
             </p>
           </div>
         </div>

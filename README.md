@@ -13,6 +13,7 @@ NOVA is a desktop app for chat, long-term memory, and planned tasks with approva
 
 - **Local chat** with any model you have installed in Ollama; Markdown and code highlighting.
 - **Optional cloud models**: connect Claude (Anthropic), ChatGPT (OpenAI), or an OpenAI-compatible service such as OpenRouter or LM Studio with your own API key. Off by default, used only in chats where you pick a cloud model, clearly labelled, and memories stay local unless you allow them. See [docs/design/cloud-providers.md](docs/design/cloud-providers.md).
+- **Saved chats** (from 0.3.0): conversations are kept in a local database on your computer. Reopen, search, rename or delete them, or turn saving off in Settings → Chats. They are not encrypted.
 - **Memory you control**: optional, stored locally, with an approval queue and secret detection.
 - **Files from chat**: turn on **Files** in the chat box and NOVA can read, create, edit, move and delete files in folders you share in Settings → Files. Every change waits for you to allow it, and deleted files go to the trash. See [docs/design/chat-agent.md](docs/design/chat-agent.md).
 - **Tasks with approvals**: plans run only registered tools inside trusted folders; sensitive actions need your exact approval.

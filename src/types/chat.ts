@@ -59,4 +59,21 @@ export interface Conversation {
   messages: ChatMessage[];
   /** Cloud providers the user already confirmed sending this chat to. */
   cloudConfirmed?: string[];
+  /** Listed but not opened yet: `messages` is empty until it is fetched. */
+  unloaded?: boolean;
+}
+
+/** One entry of `GET /v1/conversations`. */
+export interface ConversationSummaryWire {
+  id: string;
+  title: string;
+  updated_at: number;
+}
+
+/** A saved chat as the engine stores it. */
+export interface SavedConversationWire {
+  title: string;
+  updated_at: number;
+  messages: ChatMessage[];
+  cloud_confirmed: string[];
 }

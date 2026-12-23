@@ -35,15 +35,11 @@
 .conv-item {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
   width: 100%;
-  padding: var(--sp-2);
+  flex-shrink: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: transparent;
   color: var(--color-text-secondary);
-  text-align: left;
-  cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
@@ -56,6 +52,55 @@
   background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-border);
+}
+
+.conv-open {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Shown on hover, on keyboard focus, and always for the open chat. */
+.conv-actions {
+  display: flex;
+  flex-shrink: 0;
+  padding-right: var(--sp-1);
+  opacity: 0;
+}
+
+.conv-item:hover .conv-actions,
+.conv-item:focus-within .conv-actions,
+.conv-item-active .conv-actions {
+  opacity: 1;
+}
+
+.conv-search {
+  width: auto;
+  margin: var(--sp-2) var(--sp-2) 0;
+}
+
+.conv-rename {
+  flex-shrink: 0;
+}
+
+.conv-status {
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--fs-micro);
+}
+
+.conv-status-error {
+  color: var(--color-error);
 }
 
 .conv-icon {
@@ -71,6 +116,7 @@
 }
 
 .conv-name {
+  display: block;
   font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;

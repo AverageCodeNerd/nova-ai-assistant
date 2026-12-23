@@ -308,6 +308,11 @@ impl AgentConfig {
         }
     }
 
+    /// Saved chats. Always inside the automation folder, whose lock covers it.
+    pub fn conversations_dir(&self) -> Result<PathBuf, String> {
+        Ok(self.automation_dir()?.join("conversations"))
+    }
+
     /// Stable identity string used for Windows scheduled-task naming.
     ///
     /// Preserves the exact legacy string on Windows so existing task names do

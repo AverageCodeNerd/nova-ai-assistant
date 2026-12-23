@@ -90,6 +90,7 @@ import type {
   ProviderUpdatePayload,
   ProviderWire,
 } from "@/types/providers";
+import type { ConversationSummaryWire, SavedConversationWire } from "@/types/chat";
 import { chatErrorMessage } from "./cloudModels";
 import { pickMemoryDirectoryPath as nativePickMemoryDirectory } from "./desktopIntegration";
 import {
@@ -589,6 +590,44 @@ export async function cancelChat(): Promise<void> {
   } catch {
     // ignore
   }
+}
+
+export function listConversations(): Promise<{ saving: boolean; conversations: ConversationSummaryWire[] }> {
+  return request("/v1/conversations");
+}
+
+export function getConversation(id: string): Promise<SavedConversationWire> {
+  return request(`/v1/conversations/${encodeURIComponent(id)}`);
+}
+
+export function saveConversation(id: string, conversation: SavedConversationWire): Promise<void> {
+  return request(`/v1/conversations/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(conversation),
+  });
+}
+
+export function deleteConversation(id: string): Promise<void> {
+  return request(`/v1/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function deleteAllConversations(): Promise<{ deleted: number }> {
+  return request("/v1/conversations", { method: "DELETE" });
+}
+
+/** Ids of saved chats containing `query`, or null if the search failed. */
+export function searchConversations(query: string): Promise<string[] | null> {
+  return quiet(async () => {
+    const result = await request<{ ids: string[] }>("/v1/conversations/search", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    });
+    return result.ids;
+  });
+}
+
+export function updateConversationSettings(saving: boolean): Promise<{ saving: boolean }> {
+  return request("/v1/conversations/settings", { method: "PUT", body: JSON.stringify({ saving }) });
 }
 
 export async function getStatus(): Promise<AgentStatus | null> {

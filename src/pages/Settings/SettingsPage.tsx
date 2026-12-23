@@ -26,11 +26,12 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Toggle } from "@/components/ui/Toggle";
-import { Activity, CalendarClock, Cloud, Cpu, Download, FolderOpen, Network, Radar, Shield, ShieldCheck, Sparkles, Palette, Sliders } from "lucide-react";
+import { Activity, CalendarClock, Cloud, Cpu, Download, FolderOpen, MessageSquare, Network, Radar, Shield, ShieldCheck, Sparkles, Palette, Sliders } from "lucide-react";
 import { SchedulerSection } from "@/pages/Settings/SchedulerSection";
 import { MonitorSection } from "@/pages/Settings/MonitorSection";
 import { PrivacySection } from "@/pages/Settings/PrivacySection";
 import { ProvidersSection } from "@/pages/Settings/ProvidersSection";
+import { ChatsSection } from "@/pages/Settings/ChatsSection";
 import { FilesSection } from "@/pages/Settings/FilesSection";
 import { UpdatesSection } from "@/pages/Settings/UpdatesSection";
 import { ImprovementSection } from "@/pages/Settings/ImprovementSection";
@@ -209,6 +210,7 @@ export function SettingsPage() {
         <SettingsNavItem icon={<Network size={14} />} label="Deployment" active={activeNav === "Deployment"} onClick={() => scrollTo("sec-deployment", "Deployment")} />
         <SettingsNavItem icon={<Cpu size={14} />} label="Models" active={activeNav === "Models"} onClick={() => scrollTo("sec-models", "Models")} />
         <SettingsNavItem icon={<Cloud size={14} />} label="Cloud providers" active={activeNav === "Cloud providers"} onClick={() => scrollTo("sec-providers", "Cloud providers")} />
+        <SettingsNavItem icon={<MessageSquare size={14} />} label="Chats" active={activeNav === "Chats"} onClick={() => scrollTo("sec-chats", "Chats")} />
         <SettingsNavItem icon={<FolderOpen size={14} />} label="Files" active={activeNav === "Files"} onClick={() => scrollTo("sec-files", "Files")} />
         <SettingsNavItem icon={<FolderOpen size={14} />} label="Memory" active={activeNav === "Memory"} onClick={() => scrollTo("sec-memory", "Memory")} />
         <SettingsNavItem icon={<Activity size={14} />} label="Automation" active={activeNav === "Automation"} onClick={() => scrollTo("sec-automation", "Automation")} />
@@ -268,6 +270,7 @@ export function SettingsPage() {
         </section>
 
         <ProvidersSection />
+        <ChatsSection />
         <FilesSection />
 
         <section className="settings-section">

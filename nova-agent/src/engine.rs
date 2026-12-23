@@ -503,6 +503,16 @@ async fn start_with_failure_point(
     );
     verify_sqlite_sidecars(&notifications_db, "notification")?;
 
+    let conversations_dir = config.conversations_dir()?;
+    secure_data_dir(&conversations_dir, "conversation")?;
+    let conversations_db = conversations_dir.join("conversations.sqlite3");
+    secure_database(&conversations_db, "conversation")?;
+    let conversations = Arc::new(
+        crate::conversations::ConversationStore::open(&conversations_db)
+            .map_err(|e| format!("conversation store init failed: {e}"))?,
+    );
+    verify_sqlite_sidecars(&conversations_db, "conversation")?;
+
     let improvement_dir = config.improvement_dir()?;
     secure_data_dir(&improvement_dir, "improvement")?;
     let improvement_db = improvement_dir.join("improvement.sqlite3");
@@ -610,6 +620,7 @@ async fn start_with_failure_point(
         shutdown_tx.clone(),
         restart,
         service,
+        conversations,
     )
     .with_startup_info(api::startup::StartupInfo {
         data_dirs: vec![
@@ -621,6 +632,7 @@ async fn start_with_failure_point(
             ("scheduler".to_string(), config.scheduler_dir()?),
             ("events".to_string(), config.events_dir()?),
             ("notifications".to_string(), config.notifications_dir()?),
+            ("conversations".to_string(), config.conversations_dir()?),
             ("improvement".to_string(), config.improvement_dir()?),
             ("providers".to_string(), config.providers_dir()?),
         ],

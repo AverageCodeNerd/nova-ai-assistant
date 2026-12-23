@@ -1,15 +1,14 @@
-import { useState, useRef, useEffect } from "react";
-import { useApp } from "@/state/AppContext";
+import { useState, useEffect } from "react";
 import { useAgent } from "@/state/AgentContext";
+import { useConversations } from "@/state/ConversationContext";
 import {
   answerChatApproval,
   getProviders,
   listAllModels,
   listModels,
   sendChat,
-  cancelChat,
 } from "@/services/agentService";
-import { applyToolEvent, isToolEvent, loadFileAccess, saveFileAccess, settleSteps } from "@/services/chatTools";
+import { applyToolEvent, isToolEvent, loadFileAccess, saveFileAccess } from "@/services/chatTools";
 import {
   cloudNotice,
   groupModels,
@@ -18,23 +17,34 @@ import {
   providerLabel,
   selectModel,
 } from "@/services/cloudModels";
+import { DEFAULT_CHAT_TITLE, titleFrom } from "@/services/savedChats";
 import type { ListedModelWire, ProviderWire } from "@/types/providers";
-import type { Conversation, ChatMessage, MemoryProposalResult, MemoryReference } from "@/types/chat";
+import type { ChatMessage, MemoryProposalResult, MemoryReference } from "@/types/chat";
 import { ConversationList } from "./ConversationList";
 import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";
 import "./ChatPage.css";
 
 export function ChatPage() {
-  const { newChatSignal } = useApp();
   const { connected } = useAgent();
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState<string>("");
+  const {
+    conversations,
+    setConversations,
+    activeId,
+    saving,
+    error,
+    isStreaming,
+    startStream,
+    endStream,
+    stopStream,
+    open,
+    create,
+    rename,
+    remove,
+  } = useConversations();
   const [model, setModel] = useState<string>("");
   const [models, setModels] = useState<ListedModelWire[]>([]);
   const [providers, setProviders] = useState<ProviderWire[]>([]);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
   const [fileAccess, setFileAccessState] = useState(loadFileAccess);
   const setFileAccess = (on: boolean) => {
     setFileAccessState(on);
@@ -70,15 +80,6 @@ export function ChatPage() {
     };
   }, [connected]);
 
-  // New conversation signal from sidebar.
-  useEffect(() => {
-    if (newChatSignal === 0) return;
-    const id = `c${Date.now()}`;
-    const conv: Conversation = { id, title: "New conversation", updatedAt: Date.now(), messages: [] };
-    setConversations((prev) => [conv, ...prev]);
-    setActiveId(id);
-  }, [newChatSignal]);
-
   const active = conversations.find((c) => c.id === activeId);
 
   const updateMessage = (conversationId: string, messageId: string, change: (m: ChatMessage) => ChatMessage) => {
@@ -101,15 +102,9 @@ export function ChatPage() {
     }
   };
 
-  const newConversation = () => {
-    const id = `c${Date.now()}`;
-    const conv: Conversation = { id, title: "New conversation", updatedAt: Date.now(), messages: [] };
-    setConversations((prev) => [conv, ...prev]);
-    setActiveId(id);
-  };
-
   const sendMessage = (text: string, attachments: string[]): boolean => {
-    if (models.length === 0 || !model) return false;
+    // An unopened chat has no messages here yet; sending would lose its history.
+    if (models.length === 0 || !model || active?.unloaded) return false;
 
     // The first message to a cloud provider in a conversation asks first.
     const target = parseModelId(model);
@@ -127,20 +122,7 @@ export function ChatPage() {
     }
     const confirmedProvider = target.location === "cloud" ? target.provider : null;
 
-    let currentActiveId = activeId;
-    if (!active) {
-      const id = `c${Date.now()}`;
-      const conv: Conversation = {
-        id,
-        title: "New conversation",
-        updatedAt: Date.now(),
-        messages: [],
-        cloudConfirmed: confirmedProvider ? [confirmedProvider] : [],
-      };
-      setConversations((prev) => [conv, ...prev]);
-      setActiveId(id);
-      currentActiveId = id;
-    }
+    const currentActiveId = active ? activeId : create(confirmedProvider ? [confirmedProvider] : []);
 
     const userMsg: ChatMessage = {
       id: `m${Date.now()}`,
@@ -169,6 +151,7 @@ export function ChatPage() {
         const confirmed = c.cloudConfirmed ?? [];
         return {
           ...c,
+          title: c.messages.length === 0 && c.title === DEFAULT_CHAT_TITLE ? titleFrom(text) : c.title,
           messages: [...c.messages, userMsg, assistantMsg],
           updatedAt: Date.now(),
           cloudConfirmed:
@@ -177,21 +160,23 @@ export function ChatPage() {
       })
     );
 
-    setIsStreaming(true);
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const controller = startStream();
 
     const currentConv = conversations.find((c) => c.id === currentActiveId);
-    // Build context from existing messages (excluding the just-added assistant placeholder).
-    const contextMessages = [...(currentConv?.messages ?? []), userMsg].map((m) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: m.content,
-    }));
+    // Build context from existing messages (excluding the just-added assistant placeholder
+    // and replies stopped before any text, which some providers reject).
+    const contextMessages = [...(currentConv?.messages ?? []), userMsg]
+      .filter((m) => m.content.trim())
+      .map((m) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content,
+      }));
 
-    sendChat(
+    void sendChat(
       model,
       contextMessages,
       (content, done) => {
+        if (controller.signal.aborted) return;
         setConversations((prev) =>
           prev.map((c) => {
             if (c.id !== currentActiveId) return c;
@@ -203,28 +188,10 @@ export function ChatPage() {
             };
           })
         );
-        if (done) {
-          setIsStreaming(false);
-          abortRef.current = null;
-          setConversations((prev) =>
-            prev.map((c) => {
-              if (c.id !== currentActiveId) return c;
-              const title =
-                c.messages.length <= 2 && c.title === "New conversation" ? text.slice(0, 40) || c.title : c.title;
-              return {
-                ...c,
-                title,
-                messages: c.messages.map((m) =>
-                  m.id === assistantId
-                    ? { ...m, streaming: false, toolSteps: m.toolSteps && settleSteps(m.toolSteps) }
-                    : m
-                ),
-              };
-            })
-          );
-        }
+        if (done) endStream(controller);
       },
       (err) => {
+        if (controller.signal.aborted) return;
         setConversations((prev) =>
           prev.map((c) => {
             if (c.id !== currentActiveId) return c;
@@ -235,19 +202,17 @@ export function ChatPage() {
                   ? {
                       ...m,
                       content: m.content ? `${m.content}\n\n**Error:** ${err}` : `**Error:** ${err}`,
-                      streaming: false,
-                      toolSteps: m.toolSteps && settleSteps(m.toolSteps),
                     }
                   : m
               ),
             };
           })
         );
-        setIsStreaming(false);
-        abortRef.current = null;
+        endStream(controller);
       },
       controller.signal,
       (event) => {
+        if (controller.signal.aborted) return;
         if (isToolEvent(event)) {
           updateMessage(currentActiveId, assistantId, (m) => ({
             ...m,
@@ -299,26 +264,8 @@ export function ChatPage() {
       },
       undefined,
       fileAccess
-    );
+    ).finally(() => endStream(controller));
     return true;
-  };
-
-  const stopStreaming = () => {
-    abortRef.current?.abort();
-    cancelChat();
-    setIsStreaming(false);
-    abortRef.current = null;
-    setConversations((prev) =>
-      prev.map((c) => {
-        if (c.id !== activeId) return c;
-        return {
-          ...c,
-          messages: c.messages.map((m) =>
-            m.streaming ? { ...m, streaming: false, toolSteps: m.toolSteps && settleSteps(m.toolSteps) } : m
-          ),
-        };
-      })
-    );
   };
 
   return (
@@ -326,12 +273,32 @@ export function ChatPage() {
       <ConversationList
         conversations={conversations}
         activeId={activeId}
-        onSelect={setActiveId}
-        onNew={newConversation}
+        saving={saving}
+        error={error}
+        onSelect={(id) => void open(id)}
+        onNew={() => create()}
+        onRename={(id, title) => void rename(id, title)}
+        onDelete={(id) => void remove(id)}
       />
       <div className="chat-main">
-        {models.length === 0 ? (
+        {active?.unloaded ? (
           <div className="message-empty">
+            <div className="message-empty-title">{error ? "Chat not opened" : "Opening chat…"}</div>
+            {error && <div className="message-empty-desc">Select it again to retry.</div>}
+          </div>
+        ) : (
+          (models.length > 0 || (active && active.messages.length > 0)) && (
+            <MessageList
+              messages={active?.messages ?? []}
+              isStreaming={isStreaming && Boolean(active?.messages.some((m) => m.streaming))}
+              onApprove={(messageId, approvalId, approve) =>
+                void answerApproval(activeId, messageId, approvalId, approve)
+              }
+            />
+          )
+        )}
+        {models.length === 0 ? (
+          <div className={active?.messages.length ? "chat-no-models" : "message-empty"}>
             <div className="message-empty-title">{connected ? "No models installed" : "Agent unavailable"}</div>
             <div className="message-empty-desc">
               {connected
@@ -340,26 +307,17 @@ export function ChatPage() {
             </div>
           </div>
         ) : (
-          <>
-            <MessageList
-              messages={active?.messages ?? []}
-              isStreaming={isStreaming}
-              onApprove={(messageId, approvalId, approve) =>
-                void answerApproval(activeId, messageId, approvalId, approve)
-              }
-            />
-            <ChatInput
-              onSend={sendMessage}
-              onStop={stopStreaming}
-              isStreaming={isStreaming}
-              model={model}
-              onModelChange={setModel}
-              groups={groupModels(models, providers)}
-              notice={cloudNotice(model, providers)}
-              fileAccess={fileAccess}
-              onFileAccessChange={setFileAccess}
-            />
-          </>
+          <ChatInput
+            onSend={sendMessage}
+            onStop={stopStream}
+            isStreaming={isStreaming}
+            model={model}
+            onModelChange={setModel}
+            groups={groupModels(models, providers)}
+            notice={cloudNotice(model, providers)}
+            fileAccess={fileAccess}
+            onFileAccessChange={setFileAccess}
+          />
         )}
       </div>
     </div>

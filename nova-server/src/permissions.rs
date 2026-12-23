@@ -150,6 +150,11 @@ pub fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path == "/v1/chat/approve" {
         return Some("approvals");
     }
+    // Saved chats are the owner's private history. They stay unavailable to
+    // clients: permission to chat must not reveal earlier conversations.
+    if path.starts_with("/v1/conversations") {
+        return Some(DENIED_PERMISSION);
+    }
     if path.starts_with("/v1/chat") {
         return Some("chat");
     }
@@ -228,6 +233,9 @@ mod tests {
         assert_eq!(required_permission("POST", "/v1/chat/files"), Some("execute"));
         assert_eq!(required_permission("POST", "/v1/chat/approve"), Some("approvals"));
         assert_eq!(required_permission("POST", "/v1/chat/cancel"), Some("chat"));
+        for path in ["/v1/conversations", "/v1/conversations/c1"] {
+            assert_eq!(required_permission("GET", path), Some(DENIED_PERMISSION));
+        }
         assert_eq!(
             required_permission("GET", "/v1/memory"),
             Some("memory_read")

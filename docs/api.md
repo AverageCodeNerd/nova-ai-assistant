@@ -60,6 +60,7 @@ All engine routes are reused unchanged from `nova-agent`:
 | Models | `/v1/models/*` | Local Ollama provider status and model list. `GET /v1/models?scope=all` adds cloud models (when the `cloud_models` consent is on) as `{...ModelInfo, provider, location:"local"\|"cloud"}`; without `scope=all` the response is unchanged |
 | Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events. Accepts local names or prefixed cloud ids (see below) |
 | Chat with files | `POST /v1/chat/files`, `POST /v1/chat/approve` | Chat that can read and change files in the shared folders (see below and [docs/design/chat-agent.md](design/chat-agent.md)). In `nova-server`, `/v1/chat/files` needs `execute` and `/v1/chat/approve` needs `approvals` |
+| Saved chats | `GET`/`DELETE /v1/conversations`, `GET`/`PUT`/`DELETE /v1/conversations/:id`, `POST /v1/conversations/search`, `PUT /v1/conversations/settings` | The owner's chat history (see below). Not mapped in `nova-server`, so remote clients get `403` |
 | Providers | `GET /v1/providers`, `PUT /v1/providers/:id`, `DELETE /v1/providers/:id`, `DELETE /v1/providers/:id/key`, `POST /v1/providers/:id/test` | Optional cloud providers (`anthropic`, `openai`, `custom:<name>`). API keys are write-only: responses carry `key_set` and `key_hint` (`…a1b2`) only. `test` contacts the provider and requires the `cloud_models` consent |
 | Memory | `/v1/memory/*` | CRUD, search, pending approvals, reindex, backup, restore, config |
 | Tasks | `/v1/tasks/*` | Create, plan, start, pause, resume, cancel, approvals, permissions, tools, history, events |
@@ -126,6 +127,23 @@ unknown or already answered id. No answer within 10 minutes, or cancelling the
 chat, counts as declined. A cloud model gets a `cloud_notice` frame with
 `reason: "files_shared"` first, because the file contents it reads are sent to
 that provider.
+
+### Saved chats
+
+| Request | Result |
+|---|---|
+| `GET /v1/conversations` | `{saving, conversations:[{id,title,updated_at}]}`, newest first |
+| `GET /v1/conversations/:id` | `{title, updated_at, messages, cloud_confirmed}`, or `404` |
+| `PUT /v1/conversations/:id` | Creates or replaces a chat with that same body: `204`, `400` for a bad id or a title over 200 characters, `409` while saving is off |
+| `DELETE /v1/conversations/:id` | `204`, also when it is already gone |
+| `DELETE /v1/conversations` | Deletes every chat: `{deleted}` |
+| `POST /v1/conversations/search` | `{"query":"…"}` returns `{ids}` of chats whose title or messages contain the text, ignoring case |
+| `PUT /v1/conversations/settings` | `{"saving":false}` stops saving. Chats already saved stay |
+
+`/v1/chat` does not save anything itself; the app saves a chat after it
+changes. `messages` is stored as the app sends it. The app leaves out the text
+of memories used in a reply and marks unfinished file steps as stopped, so an
+old approval cannot be answered later.
 
 ## Events
 

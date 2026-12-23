@@ -1,6 +1,7 @@
 pub mod api;
 pub mod auth;
 pub mod config;
+pub mod conversations;
 pub mod engine;
 pub mod events;
 pub mod models;

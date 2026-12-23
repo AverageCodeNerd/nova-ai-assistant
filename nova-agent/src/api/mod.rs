@@ -1,6 +1,7 @@
 pub mod automation;
 pub mod chat;
 pub mod chat_agent;
+pub mod conversations;
 pub mod events;
 pub mod health;
 pub mod improvement;
@@ -17,6 +18,7 @@ pub mod startup;
 pub mod status;
 pub mod tasks;
 
+use crate::conversations::ConversationStore;
 use crate::models::ModelManager;
 use crate::restart::RestartController;
 use crate::service::ServiceManager;
@@ -62,6 +64,7 @@ pub struct AppState {
     pub startup: Arc<startup::StartupInfo>,
     /// File-change approvals waiting for the user in chat.
     pub chat_approvals: Arc<chat_agent::ChatApprovals>,
+    pub conversations: Arc<ConversationStore>,
 }
 
 impl AppState {
@@ -84,6 +87,7 @@ impl AppState {
         shutdown: mpsc::Sender<()>,
         restart: RestartController,
         service: Arc<ServiceManager>,
+        conversations: Arc<ConversationStore>,
     ) -> Self {
         Self {
             runtime,
@@ -107,6 +111,7 @@ impl AppState {
             service,
             startup: Arc::new(startup::StartupInfo::default()),
             chat_approvals: Arc::new(chat_agent::ChatApprovals::default()),
+            conversations,
         }
     }
 
@@ -317,6 +322,24 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/chat/files", post(chat::chat_with_files))
         .route("/v1/chat/cancel", post(chat::cancel))
         .route("/v1/chat/approve", post(chat_agent::approve))
+        .route(
+            "/v1/conversations",
+            get(conversations::list).delete(conversations::delete_all),
+        )
+        .route("/v1/conversations/search", post(conversations::search))
+        .route(
+            "/v1/conversations/settings",
+            axum::routing::put(conversations::update_settings),
+        )
+        .route(
+            "/v1/conversations/:id",
+            get(conversations::get)
+                .put(conversations::save)
+                .delete(conversations::delete)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    conversations::MAX_SAVE_BYTES,
+                )),
+        )
         .route("/v1/memory/status", get(memory::status))
         .route("/v1/memory", get(memory::list))
         .route("/v1/memory", post(memory::create))

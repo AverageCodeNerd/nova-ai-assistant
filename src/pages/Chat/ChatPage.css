@@ -11,3 +11,9 @@
   min-width: 0;
   min-height: 0;
 }
+
+.chat-no-models {
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--color-border);
+  text-align: center;
+}

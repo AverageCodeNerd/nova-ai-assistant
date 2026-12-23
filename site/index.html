@@ -448,7 +448,7 @@
                 </div>
                 <div class="flow-node">
                   <strong>Your data</strong>
-                  <span>Memory, conversations, tasks and settings in owner-only files in your NOVA data folder.</span>
+                  <span>Memory, saved chats, tasks and settings in owner-only files in your NOVA data folder.</span>
                 </div>
               </div>
             </div>
@@ -891,6 +891,14 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
               </p>
             </details>
             <details>
+              <summary>Are my chats saved?</summary>
+              <p>
+                Yes, from version 0.3.0. They are kept on your computer as readable text, not encrypted, and only your user
+                account can open them. You can search, rename and delete them, or turn saving off in Settings → Chats. In
+                earlier versions a chat is gone once you close NOVA.
+              </p>
+            </details>
+            <details>
               <summary>Can I use my own models?</summary>
               <p>
                 Yes. NOVA uses whatever models you have installed in Ollama, and can also connect to a service or local
@@ -959,6 +967,7 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
             <article class="card">
               <h3>Newer or less tested</h3>
               <ul class="checks checks-out">
+                <li>Saved chats (new in 0.3.0).</li>
                 <li>Chat with files (new in 0.2.1). Small local models can be unreliable at using tools.</li>
                 <li>Cloud providers. Their automated tests use a stand-in, not the live services.</li>
                 <li>In-app updates, added in 0.2.0.</li>
