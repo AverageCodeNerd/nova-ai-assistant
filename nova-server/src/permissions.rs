@@ -139,6 +139,11 @@ pub fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path == "/v1/providers" || path.starts_with("/v1/providers/") {
         return Some("providers");
     }
+    // The model guide describes the host's hardware, and downloads fill its
+    // disk.
+    if path == "/v1/model-guide" || path.starts_with("/v1/model-guide/") {
+        return Some("config");
+    }
     if path.starts_with("/v1/models") {
         return Some("models");
     }
@@ -233,6 +238,9 @@ mod tests {
         assert_eq!(required_permission("POST", "/v1/chat/files"), Some("execute"));
         assert_eq!(required_permission("POST", "/v1/chat/approve"), Some("approvals"));
         assert_eq!(required_permission("POST", "/v1/chat/cancel"), Some("chat"));
+        for path in ["/v1/model-guide", "/v1/model-guide/downloads"] {
+            assert_eq!(required_permission("POST", path), Some("config"));
+        }
         for path in ["/v1/conversations", "/v1/conversations/c1"] {
             assert_eq!(required_permission("GET", path), Some(DENIED_PERMISSION));
         }

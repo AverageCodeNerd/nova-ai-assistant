@@ -61,6 +61,19 @@ pub struct ModelDetails {
     pub context_length: Option<u64>,
 }
 
+/// One progress line of a model download. `digest` names the file it is about.
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct PullProgress {
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub digest: Option<String>,
+    #[serde(default)]
+    pub total: u64,
+    #[serde(default)]
+    pub completed: u64,
+}
+
 /// Provider availability.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderStatus {

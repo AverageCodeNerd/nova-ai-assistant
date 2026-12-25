@@ -7,6 +7,7 @@ pub mod health;
 pub mod improvement;
 pub mod intelligence;
 pub mod memory;
+pub mod model_guide;
 pub mod models;
 pub mod monitors;
 pub mod notifications;
@@ -65,6 +66,9 @@ pub struct AppState {
     /// File-change approvals waiting for the user in chat.
     pub chat_approvals: Arc<chat_agent::ChatApprovals>,
     pub conversations: Arc<ConversationStore>,
+    pub model_downloads: Arc<crate::model_guide::Downloads>,
+    /// Read once: hardware doesn't change while NOVA runs.
+    pub model_hardware: Arc<tokio::sync::OnceCell<crate::model_guide::hardware::Hardware>>,
 }
 
 impl AppState {
@@ -112,6 +116,8 @@ impl AppState {
             startup: Arc::new(startup::StartupInfo::default()),
             chat_approvals: Arc::new(chat_agent::ChatApprovals::default()),
             conversations,
+            model_downloads: Arc::default(),
+            model_hardware: Arc::default(),
         }
     }
 
@@ -308,6 +314,15 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/models/status", get(models::models_status))
         .route("/v1/models", get(models::list_models))
         .route("/v1/models/:name", get(models::get_model))
+        .route("/v1/model-guide", get(model_guide::guide))
+        .route(
+            "/v1/model-guide/downloads",
+            get(model_guide::downloads).post(model_guide::start_download),
+        )
+        .route(
+            "/v1/model-guide/downloads/cancel",
+            post(model_guide::cancel_download),
+        )
         .route("/v1/providers", get(providers::list))
         .route(
             "/v1/providers/:id",

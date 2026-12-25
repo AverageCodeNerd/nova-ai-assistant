@@ -275,7 +275,7 @@ pub fn models_check(names: Result<Vec<String>, String>, default_model: Option<&s
             label: "AI models",
             status: CheckStatus::Error,
             detail: "No models are installed in Ollama".to_string(),
-            hint: Some("Install one, for example `ollama pull qwen2.5:7b`, then retry.".to_string()),
+            hint: Some("Continue, then open Models to download one that fits this computer.".to_string()),
         };
     }
     let count = names.len();

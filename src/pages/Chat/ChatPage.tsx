@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useApp } from "@/state/AppContext";
 import { useAgent } from "@/state/AgentContext";
 import { useConversations } from "@/state/ConversationContext";
 import {
@@ -42,7 +43,7 @@ export function ChatPage() {
     rename,
     remove,
   } = useConversations();
-  const [model, setModel] = useState<string>("");
+  const { chatModel: model, setChatModel: setModel } = useApp();
   const [models, setModels] = useState<ListedModelWire[]>([]);
   const [providers, setProviders] = useState<ProviderWire[]>([]);
   const [fileAccess, setFileAccessState] = useState(loadFileAccess);
@@ -302,7 +303,7 @@ export function ChatPage() {
             <div className="message-empty-title">{connected ? "No models installed" : "Agent unavailable"}</div>
             <div className="message-empty-desc">
               {connected
-                ? "Install a model in Ollama (e.g. qwen2.5-coder:14b), or connect a cloud provider in Settings."
+                ? "Open Models to find one that fits your computer, or connect a cloud provider in Settings."
                 : "Start the NOVA agent and Ollama to begin chatting."}
             </div>
           </div>

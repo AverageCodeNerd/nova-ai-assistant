@@ -90,6 +90,7 @@ import type {
   ProviderUpdatePayload,
   ProviderWire,
 } from "@/types/providers";
+import type { ModelDownloadWire, ModelGuideWire } from "@/types/modelGuide";
 import type { ConversationSummaryWire, SavedConversationWire } from "@/types/chat";
 import { chatErrorMessage } from "./cloudModels";
 import { pickMemoryDirectoryPath as nativePickMemoryDirectory } from "./desktopIntegration";
@@ -159,6 +160,22 @@ export async function listAllModels(): Promise<ListedModelWire[] | null> {
     if (response.status !== 200) return null;
     return JSON.parse(response.body) as ListedModelWire[];
   });
+}
+
+export function getModelGuide(): Promise<ModelGuideWire> {
+  return request<ModelGuideWire>("/v1/model-guide");
+}
+
+export async function getModelDownloads(): Promise<ModelDownloadWire[]> {
+  return (await request<{ downloads: ModelDownloadWire[] }>("/v1/model-guide/downloads")).downloads;
+}
+
+export function startModelDownload(model: string): Promise<void> {
+  return request<void>("/v1/model-guide/downloads", { method: "POST", body: JSON.stringify({ model }) });
+}
+
+export function cancelModelDownload(model: string): Promise<void> {
+  return request<void>("/v1/model-guide/downloads/cancel", { method: "POST", body: JSON.stringify({ model }) });
 }
 
 export function getProviders(): Promise<ProvidersStatusWire | null> {

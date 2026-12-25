@@ -1,6 +1,6 @@
 use crate::errors::ProviderError;
 use crate::types::{
-    ChatRequest, ChatResponse, ModelInfo, ProviderStatus, StreamChunk, ToolChatRequest,
+    ChatRequest, ChatResponse, ModelInfo, ProviderStatus, PullProgress, StreamChunk, ToolChatRequest,
     ToolChatResponse,
 };
 use futures_util::stream::BoxStream;
@@ -19,6 +19,22 @@ pub trait ModelProvider: Send + Sync {
     async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError>;
 
     async fn show_model(&self, name: &str) -> Result<ModelInfo, ProviderError>;
+
+    /// Version of the inference server, when it reports one.
+    async fn version(&self) -> Option<String> {
+        None
+    }
+
+    /// Download a model. Dropping the stream stops the download.
+    async fn pull_model(
+        &self,
+        name: &str,
+    ) -> Result<BoxStream<'static, Result<PullProgress, ProviderError>>, ProviderError> {
+        let _ = name;
+        Err(ProviderError::InvalidRequest(
+            "this provider can't download models".to_string(),
+        ))
+    }
 
     /// Non-streaming chat completion.
     async fn chat(&self, request: ChatRequest) -> Result<ChatResponse, ProviderError>;

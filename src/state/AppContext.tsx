@@ -5,6 +5,9 @@ interface AppState {
   section: NavSection;
   sidebarCollapsed: boolean;
   newChatSignal: number;
+  /** Model picked for chat. Kept here so it survives switching pages. */
+  chatModel: string;
+  setChatModel: React.Dispatch<React.SetStateAction<string>>;
   setSection: (s: NavSection) => void;
   toggleSidebar: () => void;
   triggerNewChat: () => void;
@@ -16,6 +19,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [section, setSectionState] = useState<NavSection>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [newChatSignal, setNewChatSignal] = useState(0);
+  const [chatModel, setChatModel] = useState("");
 
   const setSection = useCallback((s: NavSection) => setSectionState(s), []);
   const toggleSidebar = useCallback(() => setSidebarCollapsed((v) => !v), []);
@@ -25,7 +29,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AppContext.Provider value={{ section, sidebarCollapsed, newChatSignal, setSection, toggleSidebar, triggerNewChat }}>
+    <AppContext.Provider
+      value={{ section, sidebarCollapsed, newChatSignal, chatModel, setChatModel, setSection, toggleSidebar, triggerNewChat }}
+    >
       {children}
     </AppContext.Provider>
   );

@@ -1,0 +1,234 @@
+.models-page {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.models-page > * {
+  flex-shrink: 0;
+}
+
+.models-empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.models-computer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.models-spec {
+  display: flex;
+  gap: var(--sp-2);
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.models-spec > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.models-spec-label {
+  font-size: var(--fs-meta);
+}
+
+.models-spec-value {
+  color: var(--color-text);
+  font-size: var(--fs-body);
+}
+
+.models-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.models-gpu-form {
+  display: flex;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+
+.models-gpu-input {
+  width: 64px;
+  padding: 0 var(--sp-2);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--fs-meta);
+}
+
+.models-notice {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+}
+
+.models-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.models-filter {
+  padding: var(--sp-1) var(--sp-3);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.models-filter:hover {
+  background: var(--color-surface-hover);
+}
+
+.models-filter[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+}
+
+.models-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-3);
+}
+
+.model-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.model-card p {
+  margin: 0;
+}
+
+.model-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.model-card-name {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.model-card-maker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-meta);
+}
+
+.model-card-uses {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-meta);
+}
+
+.model-card-uses li:not(:last-child)::after {
+  content: "·";
+  margin: 0 var(--sp-1);
+}
+
+.model-card-facts {
+  display: flex;
+  gap: var(--sp-5);
+  margin: 0;
+}
+
+.model-card-facts dt,
+.model-card-reason,
+.model-card-note,
+.model-card-progress {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-meta);
+}
+
+.model-card-facts dd {
+  margin: 0;
+}
+
+.model-card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: auto;
+}
+
+.model-card-progress {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.model-card-error {
+  color: var(--color-error);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.models-cloud {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.models-cloud > svg,
+.models-cloud > .btn {
+  flex-shrink: 0;
+}
+
+.models-cloud > div {
+  flex: 1;
+}
+
+.models-cloud p {
+  margin: var(--sp-1) 0 0;
+  color: var(--color-text-secondary);
+}
+
+.models-cloud-title {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.models-footnote {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-meta);
+}

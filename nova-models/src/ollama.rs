@@ -34,6 +34,18 @@ impl OllamaProvider {
     }
 }
 
+const PULL_TIMEOUT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Ollama reports a failed download as a line with an `error` field.
+fn parse_pull_line(line: &[u8]) -> Result<PullProgress, ProviderError> {
+    let value: serde_json::Value = serde_json::from_slice(line)
+        .map_err(|e| ProviderError::Stream(format!("parse error: {e}")))?;
+    if let Some(error) = value["error"].as_str() {
+        return Err(ProviderError::Stream(error.to_string()));
+    }
+    serde_json::from_value(value).map_err(|e| ProviderError::Stream(format!("parse error: {e}")))
+}
+
 fn transport_error(error: reqwest::Error, base_url: &str) -> ProviderError {
     ProviderError::Unavailable(NetworkError::from_reqwest(&error, base_url).to_string())
 }
@@ -222,6 +234,65 @@ impl ModelProvider for OllamaProvider {
             }),
             capabilities: show.capabilities,
         })
+    }
+
+    async fn version(&self) -> Option<String> {
+        let resp = self
+            .client
+            .get(format!("{}/api/version", self.base_url))
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+            .ok()?;
+        let value: serde_json::Value = resp.json().await.ok()?;
+        value["version"].as_str().map(str::to_string)
+    }
+
+    async fn pull_model(
+        &self,
+        name: &str,
+    ) -> Result<BoxStream<'static, Result<PullProgress, ProviderError>>, ProviderError> {
+        let resp = self
+            .client
+            .post(format!("{}/api/pull", self.base_url))
+            .json(&serde_json::json!({ "model": name, "stream": true }))
+            // Large models take hours on a slow connection. The caller decides
+            // when a silent download has stalled.
+            .timeout(PULL_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| transport_error(e, &self.base_url))?;
+        if !resp.status().is_success() {
+            return Err(ProviderError::Http(format!("http {}", resp.status())));
+        }
+        let base_url = self.base_url.clone();
+        let stream = futures_util::stream::try_unfold(
+            (resp, Vec::<u8>::new()),
+            move |(mut resp, mut buffer)| {
+                let base_url = base_url.clone();
+                async move {
+                    loop {
+                        if let Some(end) = buffer.iter().position(|b| *b == b'\n') {
+                            let line: Vec<u8> = buffer.drain(..=end).collect();
+                            if line.iter().all(u8::is_ascii_whitespace) {
+                                continue;
+                            }
+                            let progress = parse_pull_line(&line)?;
+                            return Ok(Some((progress, (resp, buffer))));
+                        }
+                        match resp
+                            .chunk()
+                            .await
+                            .map_err(|e| transport_error(e, &base_url))?
+                        {
+                            Some(bytes) => buffer.extend_from_slice(&bytes),
+                            None => return Ok(None),
+                        }
+                    }
+                }
+            },
+        );
+        Ok(Box::pin(stream))
     }
 
     async fn chat(&self, request: ChatRequest) -> Result<ChatResponse, ProviderError> {

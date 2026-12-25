@@ -12,6 +12,7 @@ const SECTION_LABELS: Record<string, string> = {
   chat: "Chat",
   tasks: "Tasks",
   memory: "Memory",
+  models: "Models",
   projects: "Projects",
   intelligence: "Intelligence",
   settings: "Settings",

@@ -4,6 +4,7 @@ pub mod config;
 pub mod conversations;
 pub mod engine;
 pub mod events;
+pub mod model_guide;
 pub mod models;
 pub mod providers;
 pub mod restart;

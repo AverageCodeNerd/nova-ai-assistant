@@ -276,6 +276,7 @@ pub async fn developer_manifest(State(state): State<ServerState>) -> Json<Value>
             { "prefix": "/v1/status", "permission": "status", "description": "engine lifecycle status" },
             { "prefix": "/v1/events", "permission": "status", "description": "live agent event stream" },
             { "prefix": "/v1/models", "permission": "models", "description": "model discovery (local by default; ?scope=all adds consented cloud models)" },
+            { "prefix": "/v1/model-guide", "permission": "config", "description": "host hardware, recommended local models, and model downloads" },
             { "prefix": "/v1/chat", "permission": "chat", "description": "streaming chat (local, or a consented cloud model)" },
             { "prefix": "/v1/chat/files", "permission": "execute", "description": "chat that can read and change files in the shared folders" },
             { "prefix": "/v1/chat/approve", "permission": "approvals", "description": "answer a file-change approval from chat" },

@@ -2,7 +2,7 @@ import { useApp } from "@/state/AppContext";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { PanelLeftClose, Plus } from "lucide-react";
-import { MessageSquare, ListTodo, Brain, FolderKanban, Network, Settings } from "lucide-react";
+import { MessageSquare, ListTodo, Brain, Boxes, FolderKanban, Network, Settings } from "lucide-react";
 import "./Sidebar.css";
 import { AppLogo } from "@/components/ui/AppLogo";
 
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { id: "chat" as const, label: "Chat", icon: MessageSquare },
   { id: "tasks" as const, label: "Tasks", icon: ListTodo },
   { id: "memory" as const, label: "Memory", icon: Brain },
+  { id: "models" as const, label: "Models", icon: Boxes },
   { id: "projects" as const, label: "Projects", icon: FolderKanban },
   { id: "intelligence" as const, label: "Intelligence", icon: Network },
   { id: "settings" as const, label: "Settings", icon: Settings },

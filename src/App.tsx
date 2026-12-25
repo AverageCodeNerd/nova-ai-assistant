@@ -18,6 +18,7 @@ import { ConversationProvider } from "@/state/ConversationContext";
 import { ChatPage } from "@/pages/Chat/ChatPage";
 import { TasksPage } from "@/pages/Tasks/TasksPage";
 import { MemoryPage } from "@/pages/Memory/MemoryPage";
+import { ModelsPage } from "@/pages/Models/ModelsPage";
 import { ProjectsPage } from "@/pages/Projects/ProjectsPage";
 import { IntelligencePage } from "@/pages/Intelligence/IntelligencePage";
 import { SettingsPage } from "@/pages/Settings/SettingsPage";
@@ -32,6 +33,8 @@ function Workspace() {
       return <TasksPage />;
     case "memory":
       return <MemoryPage />;
+    case "models":
+      return <ModelsPage />;
     case "projects":
       return <ProjectsPage />;
     case "intelligence":

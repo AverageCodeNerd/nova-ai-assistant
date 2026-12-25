@@ -158,7 +158,11 @@
                 key. They stay off until you turn them on, and NOVA tells you where your messages go before the first send.
               </dd>
               <dt>Model selection</dt>
-              <dd>You pick the model for each chat. NOVA never downloads models by itself and never switches to a cloud model on its own.</dd>
+              <dd>
+                The Models page reads your graphics card, memory and disk, estimates how well about 20 local models would run,
+                and downloads the ones you choose. NOVA never downloads models by itself and never switches to a cloud model on
+                its own.
+              </dd>
               <dt>Intelligence Core</dt>
               <dd>Routes work to a suitable installed local model and keeps delegated work within hard limits. <a href="#intelligence">More below</a>.</dd>
             </dl>
@@ -576,7 +580,7 @@
                 <tr>
                   <th scope="row">Memory (RAM)</th>
                   <td>Not measured yet. NOVA runs no model itself, so its own needs are small next to a model's.</td>
-                  <td>Depends on the model. Larger models need much more; the model's page on ollama.com lists its size.</td>
+                  <td>Depends on the model. Larger models need much more; NOVA's Models page estimates what fits your computer.</td>
                 </tr>
                 <tr>
                   <th scope="row">GPU</th>
@@ -823,16 +827,19 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
               </p>
             </li>
             <li>
-              <h3>Download a model</h3>
-              <p>Pull a model that fits your computer, for example:</p>
-              <pre><code>ollama pull qwen2.5:7b</code></pre>
-            </li>
-            <li>
               <h3>Launch and set up</h3>
               <p>
                 Open NOVA from your app launcher. A startup check confirms the engine, data folders, Ollama and your
                 models, then a privacy screen lets you choose what NOVA may remember.
               </p>
+            </li>
+            <li>
+              <h3>Download a model</h3>
+              <p>
+                Open <strong>Models</strong> in NOVA, pick one rated for your computer and press <em>Download</em>. On first
+                launch, choose <em>Continue anyway</em> to get there. Or use a terminal, for example:
+              </p>
+              <pre><code>ollama pull qwen2.5:7b</code></pre>
             </li>
           </ol>
           <div class="start-alt">
@@ -967,6 +974,7 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
             <article class="card">
               <h3>Newer or less tested</h3>
               <ul class="checks checks-out">
+                <li>Models page (new in 0.4.0). Ratings are estimates. Hardware detection has only been tried on Linux with an AMD card.</li>
                 <li>Saved chats (new in 0.3.0).</li>
                 <li>Chat with files (new in 0.2.1). Small local models can be unreliable at using tools.</li>
                 <li>Cloud providers. Their automated tests use a stand-in, not the live services.</li>
