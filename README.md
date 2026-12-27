@@ -1,8 +1,12 @@
 # NOVA
 
-**A private AI assistant that runs on your own computer.** Public beta · experimental.
+**All your AI models in one private desktop app.** Public beta · experimental.
 
-NOVA is a desktop app for chat, long-term memory, and planned tasks with approvals, powered by local models through [Ollama](https://ollama.com). By default everything stays on your machine, there is no telemetry, and the desktop app opens no network port. If you want, you can also connect Claude, ChatGPT, or another OpenAI-compatible service with your own API key; that is off until you turn it on.
+Stop switching between AI apps. NOVA brings your local [Ollama](https://ollama.com) models, Claude and ChatGPT together, with searchable chats and memory you control.
+
+Local models work by default. Claude, ChatGPT and other OpenAI-compatible services are optional and need your own API key. There's no telemetry.
+
+**Trying the beta?** [Tell me what worked and what didn't](https://github.com/AverageCodeNerd/nova-ai-assistant/issues).
 
 - Website: <https://averagecodenerd.github.io/nova-ai-assistant/>
 - Downloads: [the website](https://averagecodenerd.github.io/nova-ai-assistant/#download) or [Releases](https://github.com/AverageCodeNerd/nova-ai-assistant/releases) (Windows installer, Linux `.deb` / `.rpm` / Arch package / AppImage)
