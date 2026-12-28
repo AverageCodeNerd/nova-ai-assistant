@@ -383,3 +383,85 @@ async fn dropping_the_stream_closes_the_connection() {
         "the provider connection stayed open after cancel"
     );
 }
+
+fn openrouter(base: &str) -> OpenAiProvider {
+    OpenAiProvider::openrouter_with_base_url(&format!("{base}/api/v1"), key("sk-or-test")).unwrap()
+}
+
+#[tokio::test]
+async fn openrouter_checks_the_key_where_a_wrong_one_is_noticed() {
+    let (base, server) = serve_once(Reply::Parts {
+        head: json_head("401 Unauthorized", ""),
+        parts: vec![br#"{"error":{"message":"User not found.","code":401}}"#.to_vec()],
+    })
+    .await;
+    assert!(matches!(
+        openrouter(&base).check_key().await,
+        Err(ProviderError::Auth(_))
+    ));
+    let (captured, _) = server.await.unwrap();
+    assert!(captured.head.starts_with("GET /api/v1/key "));
+    assert!(captured
+        .head
+        .to_lowercase()
+        .contains("authorization: bearer sk-or-test"));
+}
+
+#[tokio::test]
+async fn openrouter_reports_which_models_can_use_tools() {
+    let body = br#"{"data":[{"id":"b/plain","supported_parameters":["top_p"]},{"id":"a/tools:free","supported_parameters":["tools"]},{"id":"c/none","supported_parameters":null}]}"#;
+    let (base, server) = serve_once(Reply::Parts {
+        head: json_head("200 OK", ""),
+        parts: vec![body.to_vec()],
+    })
+    .await;
+    let models = openrouter(&base).list_models().await.unwrap();
+    assert_eq!(models[0].name, "a/tools:free");
+    assert_eq!(models[0].capabilities, vec!["completion", "tools"]);
+    assert_eq!(models[1].capabilities, vec!["completion"]);
+    assert_eq!(models.len(), 3);
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn openrouter_explains_credit_and_routing_errors() {
+    for (status, message) in [
+        ("402 Payment Required", "Insufficient credits"),
+        ("403 Forbidden", "Input was flagged"),
+        ("404 Not Found", "No endpoints found that support tool use"),
+    ] {
+        let (base, server) = serve_once(Reply::Parts {
+            head: json_head(status, ""),
+            parts: vec![format!(r#"{{"error":{{"message":"{message}"}}}}"#).into_bytes()],
+        })
+        .await;
+        let error = collect(&openrouter(&base), request("a/b"))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, ProviderError::Http(m) if m.contains(message)),
+            "{error}"
+        );
+        server.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn openrouter_streams_past_keep_alive_comments_and_reports_late_errors() {
+    let (base, server) = serve_once(Reply::Parts {
+        head: sse_head(),
+        parts: vec![
+            b": OPENROUTER PROCESSING\n\n".to_vec(),
+            b"data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"}}]}\n\n".to_vec(),
+            b"data: {\"error\":{\"code\":502,\"message\":\"Provider went away\"},\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":\"error\"}]}\n\n".to_vec(),
+        ],
+    })
+    .await;
+    let mut stream = openrouter(&base).chat_stream(request("a/b")).await.unwrap();
+    assert_eq!(stream.next().await.unwrap().unwrap().content, "Hi");
+    assert!(matches!(
+        stream.next().await.unwrap(),
+        Err(ProviderError::Stream(m)) if m == "Provider went away"
+    ));
+    server.await.unwrap();
+}

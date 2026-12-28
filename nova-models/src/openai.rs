@@ -1,11 +1,11 @@
-//! OpenAI provider, also used for OpenAI-compatible services (OpenRouter,
-//! Groq, Mistral, Together, LM Studio, …) through the Chat Completions API.
+//! OpenAI provider, also used for OpenRouter and OpenAI-compatible services
+//! (Groq, Mistral, Together, LM Studio, …) through the Chat Completions API.
 //!
-//! Not wired into the engine yet: see docs/design/cloud-providers.md.
+//! See docs/design/cloud-providers.md.
 
 use crate::cloud::{
-    build_client, collect_stream, error_from_response, spawn_sse_stream, transport_error, ApiKey,
-    Decoded, SseDecoderState,
+    build_client, collect_stream, error_from_response, openrouter_error, spawn_sse_stream,
+    transport_error, ApiKey, Decoded, SseDecoderState,
 };
 use crate::errors::ProviderError;
 use crate::provider::ModelProvider;
@@ -13,15 +13,17 @@ use crate::sse::SseEvent;
 use crate::types::*;
 use futures_util::stream::BoxStream;
 use nova_platform::outbound::{is_loopback_url, validate_api_base_url, NetworkError};
-use reqwest::{Client, RequestBuilder, Url};
+use reqwest::{Client, RequestBuilder, Response, Url};
 use serde::Deserialize;
 use std::fmt;
 
 pub const OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
+pub const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Flavor {
     OpenAi,
+    OpenRouter,
     Compatible,
 }
 
@@ -49,9 +51,19 @@ impl OpenAiProvider {
         Self::build(Flavor::OpenAi, OPENAI_BASE_URL, Some(api_key))
     }
 
+    /// Provider for the public OpenRouter API.
+    pub fn openrouter(api_key: ApiKey) -> Result<Self, NetworkError> {
+        Self::openrouter_with_base_url(OPENROUTER_BASE_URL, api_key)
+    }
+
+    /// OpenRouter at another address (tests). HTTPS unless loopback.
+    pub fn openrouter_with_base_url(base_url: &str, api_key: ApiKey) -> Result<Self, NetworkError> {
+        Self::build(Flavor::OpenRouter, base_url, Some(api_key))
+    }
+
     /// Provider for an OpenAI-compatible service. `base_url` is the address
     /// the service documents for its API, usually ending in `/v1`
-    /// (for example `https://openrouter.ai/api/v1`). Remote services must use
+    /// (for example `https://api.groq.com/openai/v1`). Remote services must use
     /// HTTPS and need a key; a key is optional only for a server on this
     /// computer (for example LM Studio on `http://127.0.0.1:1234/v1`).
     pub fn compatible(base_url: &str, api_key: Option<ApiKey>) -> Result<Self, NetworkError> {
@@ -90,6 +102,13 @@ impl OpenAiProvider {
         match &self.api_key {
             Some(key) => builder.bearer_auth(key.expose()),
             None => builder,
+        }
+    }
+
+    async fn response_error(&self, response: Response, model: Option<&str>) -> ProviderError {
+        match self.flavor {
+            Flavor::OpenRouter => openrouter_error(response, model).await,
+            _ => error_from_response(response, model).await,
         }
     }
 }
@@ -151,6 +170,29 @@ struct ModelsList {
 #[derive(Deserialize)]
 struct OpenAiModel {
     id: String,
+    /// Only OpenRouter reports these.
+    #[serde(default)]
+    supported_parameters: Option<Vec<String>>,
+}
+
+impl OpenAiModel {
+    fn into_info(self) -> ModelInfo {
+        let mut capabilities = vec!["completion".to_string()];
+        if self
+            .supported_parameters
+            .is_some_and(|p| p.iter().any(|name| name == "tools"))
+        {
+            capabilities.push("tools".to_string());
+        }
+        ModelInfo {
+            name: self.id,
+            size: None,
+            digest: None,
+            modified_at: None,
+            details: None,
+            capabilities,
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -158,6 +200,7 @@ impl ModelProvider for OpenAiProvider {
     fn provider_name(&self) -> &'static str {
         match self.flavor {
             Flavor::OpenAi => "openai",
+            Flavor::OpenRouter => "openrouter",
             Flavor::Compatible => "openai_compatible",
         }
     }
@@ -167,13 +210,34 @@ impl ModelProvider for OpenAiProvider {
     }
 
     async fn status(&self) -> ProviderStatus {
-        let error = self.list_models().await.err().map(|e| e.to_string());
+        let result = match self.check_key().await {
+            Ok(()) => self.list_models().await.map(|_| ()),
+            Err(e) => Err(e),
+        };
+        let error = result.err().map(|e| e.to_string());
         ProviderStatus {
             available: error.is_none(),
             provider: self.provider_name().to_string(),
             base_url: self.base_url.clone(),
             error,
         }
+    }
+
+    /// OpenRouter's model list is public, so a wrong key would go unnoticed
+    /// there. `/key` only answers for a valid one.
+    async fn check_key(&self) -> Result<(), ProviderError> {
+        if self.flavor != Flavor::OpenRouter {
+            return Ok(());
+        }
+        let response = self
+            .authed(self.client.get(format!("{}/key", self.base_url)))
+            .send()
+            .await
+            .map_err(|e| transport_error(e, &self.base_url))?;
+        if !response.status().is_success() {
+            return Err(self.response_error(response, None).await);
+        }
+        Ok(())
     }
 
     async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
@@ -183,24 +247,14 @@ impl ModelProvider for OpenAiProvider {
             .await
             .map_err(|e| transport_error(e, &self.base_url))?;
         if !response.status().is_success() {
-            return Err(error_from_response(response, None).await);
+            return Err(self.response_error(response, None).await);
         }
         let list: ModelsList = response
             .json()
             .await
             .map_err(|_| ProviderError::Http(NetworkError::Body.to_string()))?;
-        let mut models: Vec<ModelInfo> = list
-            .data
-            .into_iter()
-            .map(|m| ModelInfo {
-                name: m.id,
-                size: None,
-                digest: None,
-                modified_at: None,
-                details: None,
-                capabilities: vec!["completion".to_string()],
-            })
-            .collect();
+        let mut models: Vec<ModelInfo> =
+            list.data.into_iter().map(OpenAiModel::into_info).collect();
         models.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(models)
     }
@@ -227,13 +281,16 @@ impl ModelProvider for OpenAiProvider {
     ) -> Result<ToolChatResponse, ProviderError> {
         let body = crate::tools::openai_body(&request)?;
         let response = self
-            .authed(self.client.post(format!("{}/chat/completions", self.base_url)))
+            .authed(
+                self.client
+                    .post(format!("{}/chat/completions", self.base_url)),
+            )
             .json(&body)
             .send()
             .await
             .map_err(|e| transport_error(e, &self.base_url))?;
         if !response.status().is_success() {
-            return Err(error_from_response(response, Some(&request.model)).await);
+            return Err(self.response_error(response, Some(&request.model)).await);
         }
         let value: serde_json::Value = response
             .json()
@@ -261,7 +318,7 @@ impl ModelProvider for OpenAiProvider {
             .await
             .map_err(|e| transport_error(e, &self.base_url))?;
         if !response.status().is_success() {
-            return Err(error_from_response(response, Some(&request.model)).await);
+            return Err(self.response_error(response, Some(&request.model)).await);
         }
         Ok(spawn_sse_stream(
             response,

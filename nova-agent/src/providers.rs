@@ -9,7 +9,7 @@
 //! Keys are write-only: they are never returned by `list`/`get`, never logged,
 //! and `ProviderView` only carries a short hint such as `…a1b2`.
 
-use nova_models::model_id::{custom_slug, is_cloud_provider_id, ANTHROPIC, OPENAI};
+use nova_models::model_id::{custom_slug, is_cloud_provider_id, ANTHROPIC, OPENAI, OPENROUTER};
 use nova_models::{AnthropicProvider, ApiKey, ModelProvider, OpenAiProvider};
 use nova_platform::fs::{ensure_private_dir, read_private_file, write_private_file};
 use nova_platform::outbound::{is_loopback_url_str, validate_api_base_url};
@@ -30,6 +30,7 @@ const MAX_CUSTOM_PROVIDERS: usize = 16;
 pub enum ProviderKind {
     Anthropic,
     Openai,
+    Openrouter,
     OpenaiCompatible,
 }
 
@@ -132,6 +133,7 @@ fn built_in(id: &str) -> Option<ProviderSettings> {
     let (kind, label) = match id {
         ANTHROPIC => (ProviderKind::Anthropic, "Anthropic (Claude)"),
         OPENAI => (ProviderKind::Openai, "OpenAI (ChatGPT)"),
+        OPENROUTER => (ProviderKind::Openrouter, "OpenRouter"),
         _ => return None,
     };
     Some(ProviderSettings {
@@ -148,6 +150,7 @@ fn fixed_base_url(kind: ProviderKind) -> Option<&'static str> {
     match kind {
         ProviderKind::Anthropic => Some(nova_models::anthropic::ANTHROPIC_BASE_URL),
         ProviderKind::Openai => Some(nova_models::openai::OPENAI_BASE_URL),
+        ProviderKind::Openrouter => Some(nova_models::openai::OPENROUTER_BASE_URL),
         ProviderKind::OpenaiCompatible => None,
     }
 }
@@ -196,7 +199,7 @@ impl ProviderStore {
         let keys_file: KeysFile = read_toml(&dir.join(KEYS_FILE))?;
 
         let mut settings = BTreeMap::new();
-        for id in [ANTHROPIC, OPENAI] {
+        for id in [ANTHROPIC, OPENAI, OPENROUTER] {
             settings.insert(id.to_string(), built_in(id).expect("built-in"));
         }
         for stored in settings_file.providers {
@@ -279,7 +282,7 @@ impl ProviderStore {
     ) -> Result<ProviderView, ProviderStoreError> {
         if !is_cloud_provider_id(id) {
             return Err(invalid(
-                "provider id must be 'anthropic', 'openai', or 'custom:<name>' \
+                "provider id must be 'anthropic', 'openai', 'openrouter', or 'custom:<name>' \
                  (lowercase letters, digits, '-')",
             ));
         }
@@ -450,7 +453,13 @@ impl ProviderStore {
         keys: &BTreeMap<String, ApiKey>,
     ) -> Result<(), ProviderStoreError> {
         let settings_file = SettingsFile {
-            providers: settings.values().cloned().collect(),
+            // Untouched built-ins are left out, so versions that don't know
+            // a newer one can still read the file.
+            providers: settings
+                .values()
+                .filter(|s| built_in(&s.id).as_ref() != Some(*s))
+                .cloned()
+                .collect(),
         };
         let keys_file = KeysFile {
             keys: keys
@@ -515,6 +524,9 @@ fn build_provider(
         ProviderKind::Openai => {
             Arc::new(OpenAiProvider::openai(key.ok_or_else(missing)?).map_err(|e| e.to_string())?)
         }
+        ProviderKind::Openrouter => Arc::new(
+            OpenAiProvider::openrouter(key.ok_or_else(missing)?).map_err(|e| e.to_string())?,
+        ),
         ProviderKind::OpenaiCompatible => {
             let base_url = settings
                 .base_url
@@ -548,7 +560,7 @@ mod tests {
         let store = ProviderStore::open(&temp_dir("fresh")).unwrap();
         let list = store.list();
         let ids: Vec<&str> = list.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, vec!["anthropic", "openai"]);
+        assert_eq!(ids, vec!["anthropic", "openai", "openrouter"]);
         assert!(list
             .iter()
             .all(|p| !p.enabled && !p.key_set && !p.ready && p.built_in));
@@ -649,6 +661,63 @@ mod tests {
         let view = store.forget_key("openai").unwrap();
         assert!(!view.enabled && !view.key_set);
         assert!(store.build_enabled().0.is_empty());
+    }
+
+    #[test]
+    fn openrouter_is_built_in_and_only_saved_once_used() {
+        let dir = temp_dir("openrouter");
+        let store = ProviderStore::open(&dir).unwrap();
+        store
+            .update(
+                "openai",
+                ProviderUpdate {
+                    enabled: Some(true),
+                    ..key_update("sk-proj-x")
+                },
+            )
+            .unwrap();
+        let saved = || std::fs::read_to_string(dir.join(SETTINGS_FILE)).unwrap();
+        assert!(
+            !saved().contains("openrouter"),
+            "older versions reject unknown ids"
+        );
+
+        // A service the user added by hand before stays separate.
+        store
+            .update(
+                "custom:openrouter",
+                ProviderUpdate {
+                    base_url: Some("https://openrouter.ai/api/v1".into()),
+                    ..key_update("sk-or-old")
+                },
+            )
+            .unwrap();
+        let view = store
+            .update(
+                "openrouter",
+                ProviderUpdate {
+                    enabled: Some(true),
+                    ..key_update("sk-or-v1-a1b2")
+                },
+            )
+            .unwrap();
+        assert!(view.built_in && view.enabled && view.ready);
+        assert_eq!(view.base_url, "https://openrouter.ai/api/v1");
+        assert!(store
+            .update(
+                "openrouter",
+                ProviderUpdate {
+                    base_url: Some("https://evil.example/v1".into()),
+                    ..Default::default()
+                }
+            )
+            .is_err());
+
+        let reopened = ProviderStore::open(&dir).unwrap();
+        assert!(reopened.get("openrouter").unwrap().enabled);
+        assert!(reopened.get("custom:openrouter").unwrap().key_set);
+        let (active, _) = reopened.build_enabled();
+        assert_eq!(active["openrouter"].provider_name(), "openrouter");
     }
 
     #[test]

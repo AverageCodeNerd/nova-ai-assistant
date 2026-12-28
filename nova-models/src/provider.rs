@@ -1,7 +1,7 @@
 use crate::errors::ProviderError;
 use crate::types::{
-    ChatRequest, ChatResponse, ModelInfo, ProviderStatus, PullProgress, StreamChunk, ToolChatRequest,
-    ToolChatResponse,
+    ChatRequest, ChatResponse, ModelInfo, ProviderStatus, PullProgress, StreamChunk,
+    ToolChatRequest, ToolChatResponse,
 };
 use futures_util::stream::BoxStream;
 
@@ -15,6 +15,12 @@ pub trait ModelProvider: Send + Sync {
     fn base_url(&self) -> &str;
 
     async fn status(&self) -> ProviderStatus;
+
+    /// Check the stored credentials with the provider. Only needed where
+    /// listing models does not already prove the key works.
+    async fn check_key(&self) -> Result<(), ProviderError> {
+        Ok(())
+    }
 
     async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError>;
 

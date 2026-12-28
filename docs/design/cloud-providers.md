@@ -4,7 +4,7 @@ Status: **approved.** All four phases are implemented: provider clients, engine 
 
 ## 1. Goal
 
-Let users connect **Claude (Anthropic)**, **ChatGPT (OpenAI)**, and **any OpenAI-compatible service** (OpenRouter, Groq, Mistral, Together, LM Studio, …) alongside local Ollama models, without weakening NOVA's default privacy guarantees.
+Let users connect **Claude (Anthropic)**, **ChatGPT (OpenAI)**, **OpenRouter** (see §14), and **any OpenAI-compatible service** (Groq, Mistral, Together, LM Studio, …) alongside local Ollama models, without weakening NOVA's default privacy guarantees.
 
 ### Non-goals (v1)
 
@@ -43,6 +43,7 @@ The trait was written with "future engines" in mind, so the change is mostly add
 |---|---|---|---|
 | `anthropic` | `https://api.anthropic.com/v1/messages` (fixed) | `x-api-key` + `anthropic-version` header | SSE: `content_block_delta` events with `delta.text`; `message_stop` ends. |
 | `openai` | `https://api.openai.com/v1/chat/completions` (fixed) | `Authorization: Bearer` | SSE: `data: {choices[0].delta.content}`; `data: [DONE]` ends. |
+| `openrouter` | `https://openrouter.ai/api/v1/chat/completions` (fixed) | `Authorization: Bearer` | Same as `openai`. |
 | `openai_compatible` | User-supplied base URL | `Authorization: Bearer` (key optional for loopback servers like LM Studio) | Same as `openai`. |
 
 Model discovery uses each provider's `GET /v1/models`. Details that matter:
@@ -81,7 +82,8 @@ Plain names stay Ollama, so existing conversations, `tasks.default_model`, routi
 qwen2.5:7b                       → Ollama (unchanged)
 anthropic/claude-sonnet-5-5      → provider "anthropic", upstream model "claude-sonnet-5-5"
 openai/gpt-5                     → provider "openai"
-custom:openrouter/meta-llama/…   → provider "custom:openrouter", upstream "meta-llama/…"
+openrouter/openai/gpt-5          → provider "openrouter", upstream "openai/gpt-5"
+custom:lm-studio/qwen/…          → provider "custom:lm-studio", upstream "qwen/…"
 ```
 
 The prefix is split on the **first** `/` only, because upstream ids may contain `/`. Ollama tags never start with a known provider prefix, and a plain name with no prefix always resolves to Ollama.
@@ -219,3 +221,18 @@ Each phase is one reviewable commit and leaves NOVA working.
 2. **Key storage:** is an owner-only file acceptable for v1, with OS keyring support later?
 3. **Memories:** should "Share memories with cloud models" exist at all, or should memories simply never go to the cloud?
 4. **Providers at launch:** Anthropic, OpenAI and generic OpenAI-compatible. Should any other provider (for example Google Gemini, which has its own API format) be first-class in v1?
+
+## 14. OpenRouter as a built-in provider
+
+OpenRouter always worked as an OpenAI-compatible service, but users had to know its address, and three things were wrong for it:
+
+- **Key check.** Its model list is public and answers `200` even for a made-up key, so **Test connection** passed with a wrong key. The `ModelProvider::check_key` method (a no-op elsewhere) now calls `GET /key` first.
+- **Errors.** Its `402`, `403` and `404` are often about credits, moderation or budget limits, or no host that supports tools. NOVA shows OpenRouter's explanation instead of "key rejected" or "model not found".
+- **Hundreds of models.** The chat picker gets a search box above 30 models. The selected model always stays in the list.
+
+Other decisions:
+
+- Entries people added by hand as `custom:openrouter` are left alone, so their saved chats keep working. They can be removed in Settings once the built-in card has a key.
+- Models report a `tools` capability when OpenRouter lists tool support. The interface does not use it yet.
+- NOVA does not send OpenRouter's optional `HTTP-Referer` and `X-Title` headers, which would publicly attribute usage to the app.
+- Untouched built-in providers are no longer written to `providers.toml`. Older versions refuse a file with ids they don't know, so going back to 0.4.0 after setting up OpenRouter needs its entry removed from that file first.

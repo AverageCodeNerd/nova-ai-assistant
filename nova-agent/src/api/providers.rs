@@ -1,5 +1,5 @@
 //! `/v1/providers`: optional cloud model providers (Claude, ChatGPT,
-//! OpenAI-compatible services). See docs/design/cloud-providers.md.
+//! OpenRouter, OpenAI-compatible services). See docs/design/cloud-providers.md.
 //!
 //! API keys are write-only here: requests may set one, responses only say
 //! whether one is stored and show its last characters.
@@ -180,8 +180,8 @@ pub async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /v1/providers/:id/test`: ask the provider for its model list with
-/// the stored key. This contacts the provider, so it needs cloud consent.
+/// `POST /v1/providers/:id/test`: check the stored key and ask the provider
+/// for its model list. This contacts the provider, so it needs cloud consent.
 pub async fn test(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -197,7 +197,11 @@ pub async fn test(
         ));
     }
     let provider = store(&state)?.build(&id).map_err(map_store_error)?;
-    match provider.list_models().await {
+    let result = match provider.check_key().await {
+        Ok(()) => provider.list_models().await,
+        Err(e) => Err(e),
+    };
+    match result {
         Ok(models) => to_json(serde_json::json!({
             "ok": true,
             "model_count": models.len(),

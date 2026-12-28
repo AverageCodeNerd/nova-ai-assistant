@@ -73,7 +73,7 @@
             NOVA is a local-first AI workspace for your desktop. Chat with models on your own machine, keep
             a memory you control, hand off multi-step tasks that run only with your approval, and schedule
             work for later. Local models run through <a href="https://ollama.com">Ollama</a>; Claude,
-            ChatGPT and OpenAI-compatible services are optional, with your own key.
+            ChatGPT, OpenRouter and OpenAI-compatible services are optional, with your own key.
           </p>
           <div class="cta">
             <a class="btn btn-primary" href="#download">Download the beta</a>
@@ -154,7 +154,7 @@
               <dd>Streaming answers from the models you have installed in Ollama, with Markdown and code highlighting.</dd>
               <dt>Cloud models</dt>
               <dd>
-                Optionally connect Claude (Anthropic), ChatGPT (OpenAI) or an OpenAI-compatible service with your own API
+                Optionally connect Claude (Anthropic), ChatGPT (OpenAI), OpenRouter or an OpenAI-compatible service with your own API
                 key. They stay off until you turn them on, and NOVA tells you where your messages go before the first send.
               </dd>
               <dt>Model selection</dt>
@@ -333,10 +333,17 @@
                   <td>Yes, your messages go to OpenAI</td>
                   <td>No</td>
                 </tr>
+                <tr>
+                  <th scope="row">OpenRouter</th>
+                  <td>Chat, with models from many companies through one key</td>
+                  <td>Your API key</td>
+                  <td>Yes, your messages go to OpenRouter, which passes them to the company running the model</td>
+                  <td>No</td>
+                </tr>
                 <tr class="group"><th scope="rowgroup" colspan="5">Compatible APIs</th></tr>
                 <tr>
                   <th scope="row">OpenAI-compatible service</th>
-                  <td>Chat, through a service such as OpenRouter or a local server such as LM Studio</td>
+                  <td>Chat, through a service such as Groq or a local server such as LM Studio</td>
                   <td>API key (optional for a server on your own computer)</td>
                   <td>Yes for an online service; no for a server on your computer</td>
                   <td>No</td>
@@ -846,8 +853,8 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
             <h3>Using Claude, ChatGPT or another cloud service instead</h3>
             <p>
               If Ollama is not installed, the startup check says so and you can choose <em>Continue anyway</em>. Then open
-              <strong>Settings → Cloud providers</strong>, allow cloud models, and add your API key for Anthropic, OpenAI or
-              an OpenAI-compatible service. Pick that model in a chat. Tasks and the Intelligence Core run on local
+              <strong>Settings → Cloud providers</strong>, allow cloud models, and add your API key for Anthropic, OpenAI,
+              OpenRouter or an OpenAI-compatible service. Pick that model in a chat. Tasks and the Intelligence Core run on local
               models, so they need Ollama.
             </p>
           </div>
@@ -877,9 +884,9 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
               </p>
             </details>
             <details>
-              <summary>Can I use Claude or ChatGPT?</summary>
+              <summary>Can I use Claude, ChatGPT or OpenRouter?</summary>
               <p>
-                Yes, with your own API key from Anthropic or OpenAI. A ChatGPT subscription is not an API key. Cloud models
+                Yes, with your own API key from Anthropic, OpenAI or OpenRouter. A ChatGPT subscription is not an API key. Cloud models
                 are off by default and are used only in chats where you pick one.
               </p>
             </details>
@@ -974,6 +981,7 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
             <article class="card">
               <h3>Newer or less tested</h3>
               <ul class="checks checks-out">
+                <li>OpenRouter as a built-in cloud provider (new in 0.5.0). Not yet tried with a real key.</li>
                 <li>Models page (new in 0.4.0). Ratings are estimates. Hardware detection has only been tried on Linux with an AMD card.</li>
                 <li>Saved chats (new in 0.3.0).</li>
                 <li>Chat with files (new in 0.2.1). Small local models can be unreliable at using tools.</li>

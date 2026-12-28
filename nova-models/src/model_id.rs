@@ -3,11 +3,12 @@
 //! Plain names are Ollama models, exactly as before (`qwen2.5:7b`,
 //! `hf.co/user/model`). Cloud models carry their provider id as a prefix:
 //! `anthropic/claude-sonnet-5-5`, `openai/gpt-5`,
-//! `custom:openrouter/meta-llama/llama-3`. The id is split on the first `/`
+//! `openrouter/meta-llama/llama-3`, `custom:lm-studio/qwen`. The id is split on the first `/`
 //! only, because upstream model names may contain `/`.
 
 pub const ANTHROPIC: &str = "anthropic";
 pub const OPENAI: &str = "openai";
+pub const OPENROUTER: &str = "openrouter";
 pub const CUSTOM_PREFIX: &str = "custom:";
 
 /// Where a model id points.
@@ -20,9 +21,9 @@ pub enum ModelTarget<'a> {
     Cloud { provider: &'a str, model: &'a str },
 }
 
-/// True for `anthropic`, `openai`, and well-formed `custom:<slug>` ids.
+/// True for `anthropic`, `openai`, `openrouter`, and well-formed `custom:<slug>` ids.
 pub fn is_cloud_provider_id(id: &str) -> bool {
-    id == ANTHROPIC || id == OPENAI || custom_slug(id).is_some()
+    matches!(id, ANTHROPIC | OPENAI | OPENROUTER) || custom_slug(id).is_some()
 }
 
 /// The `<slug>` of a `custom:<slug>` provider id, if well formed: 1–32
@@ -88,6 +89,13 @@ mod tests {
             ModelTarget::Cloud {
                 provider: "custom:openrouter",
                 model: "meta-llama/llama-3"
+            }
+        );
+        assert_eq!(
+            parse_model_id("openrouter/openai/gpt-5"),
+            ModelTarget::Cloud {
+                provider: "openrouter",
+                model: "openai/gpt-5"
             }
         );
         assert_eq!(cloud_model_id("openai", "gpt-5"), "openai/gpt-5");

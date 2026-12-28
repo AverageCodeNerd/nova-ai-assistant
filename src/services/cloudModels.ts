@@ -1,7 +1,7 @@
 /**
  * Pure helpers for local vs. cloud models in the UI. The id rules mirror
  * `nova-models/src/model_id.rs`: plain names are local (Ollama); cloud models
- * are `anthropic/…`, `openai/…`, or `custom:<name>/…`, split on the first `/`.
+ * are `anthropic/…`, `openai/…`, `openrouter/…`, or `custom:<name>/…`, split on the first `/`.
  */
 import type { ListedModelWire, ProviderWire } from "../types/providers.ts";
 
@@ -18,7 +18,7 @@ export interface ParsedModelId {
 const CUSTOM_SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 export function isCloudProviderId(id: string): boolean {
-  if (id === "anthropic" || id === "openai") return true;
+  if (id === "anthropic" || id === "openai" || id === "openrouter") return true;
   return id.startsWith("custom:") && CUSTOM_SLUG.test(id.slice("custom:".length));
 }
 
@@ -44,6 +44,7 @@ export function providerLabel(id: string, providers: readonly Pick<ProviderWire,
   if (known) return known.label;
   if (id === "anthropic") return "Anthropic (Claude)";
   if (id === "openai") return "OpenAI (ChatGPT)";
+  if (id === "openrouter") return "OpenRouter";
   if (id === "ollama") return "Ollama";
   return id.startsWith("custom:") ? id.slice("custom:".length) : id;
 }
@@ -95,6 +96,27 @@ export function groupModels(
     });
   }
   return groups;
+}
+
+/** Above this many models the picker gets a search box (OpenRouter alone has hundreds). */
+export const MODEL_SEARCH_MIN = 30;
+
+/**
+ * Groups narrowed to models matching every word of `query`. The selected model
+ * always stays, so searching never changes which model a chat uses.
+ */
+export function filterModelGroups(groups: readonly ModelGroup[], query: string, selected: string): ModelGroup[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...groups];
+  return groups
+    .map((g) => ({
+      ...g,
+      options: g.options.filter((o) => {
+        const text = `${g.label} ${o.name}`.toLowerCase();
+        return o.id === selected || words.every((w) => text.includes(w));
+      }),
+    }))
+    .filter((g) => g.options.length > 0);
 }
 
 /**

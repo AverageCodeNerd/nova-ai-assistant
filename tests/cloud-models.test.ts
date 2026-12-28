@@ -4,6 +4,7 @@ import {
   chatErrorMessage,
   cloudNotice,
   customProviderId,
+  filterModelGroups,
   groupModels,
   isCloudModelId,
   needsCloudConfirmation,
@@ -25,6 +26,11 @@ test("model ids follow the engine's rules", () => {
     provider: "custom:router",
     model: "meta/llama",
   });
+  assert.deepEqual(parseModelId("openrouter/openai/gpt-5"), {
+    location: "cloud",
+    provider: "openrouter",
+    model: "openai/gpt-5",
+  });
   assert.equal(isCloudModelId("openai/"), false);
   assert.equal(isCloudModelId("custom:Bad/x"), false);
   assert.equal(isCloudModelId("openai/gpt-5"), true);
@@ -42,6 +48,22 @@ test("picker groups put local models first and label cloud providers", () => {
   assert.deepEqual(groups[2].options.map((o) => o.name), ["gpt-a", "gpt-b"]);
   assert.equal(groups[2].options[0].id, "openai/gpt-a");
   assert.equal(groupModels([cloud("openai/gpt-a", "openai")])[0].location, "cloud");
+});
+
+test("model search narrows the list but keeps the selected model", () => {
+  const groups = groupModels([
+    local("qwen2.5:7b"),
+    cloud("openrouter/anthropic/claude-a", "openrouter"),
+    cloud("openrouter/z-ai/glm:free", "openrouter"),
+    cloud("openai/gpt-a", "openai"),
+  ]);
+  const ids = (query: string, selected: string) =>
+    filterModelGroups(groups, query, selected).flatMap((g) => g.options.map((o) => o.id));
+  assert.equal(ids("  ", "").length, 4);
+  assert.deepEqual(ids("CLAUDE", ""), ["openrouter/anthropic/claude-a"]);
+  assert.deepEqual(ids("openrouter free", ""), ["openrouter/z-ai/glm:free"]);
+  assert.deepEqual(ids("claude", "qwen2.5:7b"), ["qwen2.5:7b", "openrouter/anthropic/claude-a"]);
+  assert.deepEqual(ids("nothing-like-this", ""), []);
 });
 
 test("NOVA never switches to a cloud model on its own", () => {

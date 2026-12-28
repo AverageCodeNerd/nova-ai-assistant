@@ -137,7 +137,7 @@ export function PrivacyGate({ children }: { children: React.ReactNode }) {
             <div>
               <div className="privacy-gate-label">Cloud AI providers (external, default off)</div>
               <div className="privacy-gate-desc">
-                Lets chats use Claude, ChatGPT, or another service you connect with your own API key.
+                Lets chats use Claude, ChatGPT, OpenRouter, or another service you connect with your own API key.
                 Only chats where you choose a cloud model are sent, and only to that provider.
               </div>
             </div>

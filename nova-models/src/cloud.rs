@@ -122,6 +122,28 @@ pub(crate) fn error_from_status(
     }
 }
 
+/// Like `error_from_response`, for OpenRouter. Its 403 and 404 usually are
+/// not about the key or a missing model (moderation, budget limits, no host
+/// that supports tools), so its own explanation is passed on.
+pub(crate) async fn openrouter_error(response: Response, model: Option<&str>) -> ProviderError {
+    let status = response.status();
+    if !matches!(
+        status,
+        StatusCode::PAYMENT_REQUIRED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND
+    ) {
+        return error_from_response(response, model).await;
+    }
+    let body = response.text().await.unwrap_or_default();
+    match (status, provider_message(&body)) {
+        (StatusCode::PAYMENT_REQUIRED, message) => ProviderError::Http(format!(
+            "OpenRouter needs more credits or a higher key limit: {}",
+            message.unwrap_or_else(|| format!("http {status}"))
+        )),
+        (_, Some(message)) => ProviderError::Http(format!("OpenRouter: {message}")),
+        (_, None) => error_from_status(status, None, &body, model),
+    }
+}
+
 /// Extract `error.message` (the shape both Anthropic and OpenAI use),
 /// shortened for display.
 pub(crate) fn provider_message(body: &str) -> Option<String> {

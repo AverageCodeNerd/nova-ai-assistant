@@ -198,7 +198,7 @@ async fn provider_api_keeps_keys_write_only() {
     assert_eq!(status, StatusCode::OK);
     let list: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(list["cloud_models_allowed"], false);
-    assert_eq!(list["providers"].as_array().unwrap().len(), 2);
+    assert_eq!(list["providers"].as_array().unwrap().len(), 3);
     assert!(list["providers"]
         .as_array()
         .unwrap()

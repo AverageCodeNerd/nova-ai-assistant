@@ -20,6 +20,7 @@ import "./ProvidersSection.css";
 const KIND_TEXT: Record<ProviderWire["kind"], string> = {
   anthropic: "Claude models · API key from console.anthropic.com",
   openai: "ChatGPT models · API key from platform.openai.com",
+  openrouter: "Hundreds of models from many companies with one key · API key from openrouter.ai/keys",
   openai_compatible: "OpenAI-compatible service",
 };
 
@@ -85,7 +86,7 @@ export function ProvidersSection() {
     <section className="settings-section" id="sec-providers">
       <h2 className="settings-section-title">Cloud model providers</h2>
       <p className="settings-section-desc">
-        Optional. NOVA runs on local models by default. Connect Claude, ChatGPT, or another
+        Optional. NOVA runs on local models by default. Connect Claude, ChatGPT, OpenRouter, or another
         OpenAI-compatible service with your own API key (billed by that provider, not a ChatGPT Plus
         or Claude Pro subscription). Keys are stored in an owner-only file on this computer and are
         never shown again.
@@ -272,7 +273,7 @@ function AddCustomProvider({ run, existing }: { run: Run; existing: string[] }) 
         <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
           Add OpenAI-compatible service
         </Button>
-        <span className="settings-hint">OpenRouter, Groq, Mistral, LM Studio, and others.</span>
+        <span className="settings-hint">Groq, Mistral, Together, LM Studio, and others.</span>
       </div>
     );
   }
@@ -294,12 +295,12 @@ function AddCustomProvider({ run, existing }: { run: Run; existing: string[] }) 
     <div className="provider-card provider-add">
       <div className="provider-card-title">Add OpenAI-compatible service</div>
       <div className="provider-card-form">
-        <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="OpenRouter" maxLength={60} />
+        <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Groq" maxLength={60} />
         <Input
           label="Service address"
           value={baseUrl}
           onChange={(e) => setBaseUrl(e.target.value)}
-          placeholder="https://openrouter.ai/api/v1"
+          placeholder="https://api.groq.com/openai/v1"
           spellCheck={false}
         />
         <Input

@@ -1,6 +1,6 @@
 /** Wire types for optional cloud model providers (`/v1/providers`). */
 
-export type ProviderKind = "anthropic" | "openai" | "openai_compatible";
+export type ProviderKind = "anthropic" | "openai" | "openrouter" | "openai_compatible";
 
 export interface ProviderWire {
   id: string;

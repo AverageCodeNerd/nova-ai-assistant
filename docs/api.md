@@ -62,7 +62,7 @@ All engine routes are reused unchanged from `nova-agent`:
 | Chat | `POST /v1/chat`, `POST /v1/chat/cancel` | SSE stream of typed chunks/events. Accepts local names or prefixed cloud ids (see below) |
 | Chat with files | `POST /v1/chat/files`, `POST /v1/chat/approve` | Chat that can read and change files in the shared folders (see below and [docs/design/chat-agent.md](design/chat-agent.md)). In `nova-server`, `/v1/chat/files` needs `execute` and `/v1/chat/approve` needs `approvals` |
 | Saved chats | `GET`/`DELETE /v1/conversations`, `GET`/`PUT`/`DELETE /v1/conversations/:id`, `POST /v1/conversations/search`, `PUT /v1/conversations/settings` | The owner's chat history (see below). Not mapped in `nova-server`, so remote clients get `403` |
-| Providers | `GET /v1/providers`, `PUT /v1/providers/:id`, `DELETE /v1/providers/:id`, `DELETE /v1/providers/:id/key`, `POST /v1/providers/:id/test` | Optional cloud providers (`anthropic`, `openai`, `custom:<name>`). API keys are write-only: responses carry `key_set` and `key_hint` (`…a1b2`) only. `test` contacts the provider and requires the `cloud_models` consent |
+| Providers | `GET /v1/providers`, `PUT /v1/providers/:id`, `DELETE /v1/providers/:id`, `DELETE /v1/providers/:id/key`, `POST /v1/providers/:id/test` | Optional cloud providers (`anthropic`, `openai`, `openrouter`, `custom:<name>`). API keys are write-only: responses carry `key_set` and `key_hint` (`…a1b2`) only. `test` contacts the provider and requires the `cloud_models` consent |
 | Memory | `/v1/memory/*` | CRUD, search, pending approvals, reindex, backup, restore, config |
 | Tasks | `/v1/tasks/*` | Create, plan, start, pause, resume, cancel, approvals, permissions, tools, history, events |
 | Startup | `GET /v1/startup/checks` | Desktop launch checklist: engine, data folders, Ollama, models, and a `cloud` row when a cloud provider is turned on (from saved settings; providers are not contacted). Returns `{overall, checks:[{id,label,status,detail,hint?}]}` with `status` `ok`/`warning`/`error`. Not mapped in `nova-server`, so remote clients get `403` (it reports local folder paths) |
@@ -104,7 +104,7 @@ Content-Type: application/json
 
 Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records. `chunk` frames also carry `model`, `provider`, and `location` (`local`/`cloud`).
 
-Model ids: plain names (`qwen2.5:7b`) are Ollama models. Cloud models are prefixed with their provider id: `anthropic/<model>`, `openai/<model>`, `custom:<name>/<model>`. A cloud id needs the `cloud_models` privacy consent (`403` otherwise) and an enabled provider (`503` otherwise); NOVA never falls back to another provider. Relevant memories are attached to cloud chats only with the separate `cloud_memory_context` consent; otherwise a `{"type":"cloud_notice","reason":"memories_withheld"}` frame is sent. Errors before the stream starts are JSON `{"error": "..."}` with `400`, `403`, `404`, `429` (provider rate limit), `502` (provider error, including a rejected API key), or `503`.
+Model ids: plain names (`qwen2.5:7b`) are Ollama models. Cloud models are prefixed with their provider id: `anthropic/<model>`, `openai/<model>`, `openrouter/<maker>/<model>`, `custom:<name>/<model>`. A cloud id needs the `cloud_models` privacy consent (`403` otherwise) and an enabled provider (`503` otherwise); NOVA never falls back to another provider. Relevant memories are attached to cloud chats only with the separate `cloud_memory_context` consent; otherwise a `{"type":"cloud_notice","reason":"memories_withheld"}` frame is sent. Errors before the stream starts are JSON `{"error": "..."}` with `400`, `403`, `404`, `429` (provider rate limit), `502` (provider error, including a rejected API key), or `503`.
 
 ### Chat with files
 
@@ -152,7 +152,7 @@ old approval cannot be answered later.
 
 ## Limits and boundaries
 
-- Inference is local by default. Cloud providers (Anthropic, OpenAI, OpenAI-compatible) are opt-in: privacy consent, a configured provider, and an explicitly chosen cloud model are all required, and they are never a fallback. Tasks, delegation, the intelligence core, and memory embeddings always use the local provider. There is no automatic model download.
+- Inference is local by default. Cloud providers (Anthropic, OpenAI, OpenRouter, OpenAI-compatible) are opt-in: privacy consent, a configured provider, and an explicitly chosen cloud model are all required, and they are never a fallback. Tasks, delegation, the intelligence core, and memory embeddings always use the local provider. There is no automatic model download.
 - Intelligence does not grant permissions; sub-agents are scoped and resource-limited.
 - Learning proposals stay inside the existing approval/privacy flow and protected-target list.
 - Frontend live updates reuse this event stream; there is no second event bus.

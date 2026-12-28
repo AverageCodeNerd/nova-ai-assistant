@@ -90,6 +90,8 @@
 
 .chat-input-footer {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
@@ -115,9 +117,7 @@
 }
 
 .model-select {
-  min-width: 200px;
-  width: auto;
-  max-width: 320px;
+  width: 220px;
 }
 
 .files-toggle {
@@ -144,4 +144,10 @@
 .files-toggle-on {
   border-color: var(--color-accent);
   color: var(--color-accent);
+}
+
+.model-search {
+  width: 130px;
+  height: 26px;
+  font-size: var(--fs-meta);
 }

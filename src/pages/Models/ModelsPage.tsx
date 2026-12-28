@@ -201,8 +201,8 @@ export function ModelsPage() {
         <div>
           <h2 className="models-cloud-title">Cloud models</h2>
           <p>
-            Claude and ChatGPT run on any computer because the work happens on the provider's servers. You need your own
-            API key, the provider charges for use, and your messages are sent to them.
+            Claude, ChatGPT and the models on OpenRouter run on any computer because the work happens on the provider's
+            servers. You need your own API key, the provider charges for use, and your messages are sent to them.
           </p>
         </div>
         <Button size="sm" onClick={() => setSection("settings")}>

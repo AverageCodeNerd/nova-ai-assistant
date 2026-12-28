@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { Send, Square, Paperclip, X, Cloud, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
-import type { ModelGroup } from "@/services/cloudModels";
+import { filterModelGroups, MODEL_SEARCH_MIN, type ModelGroup } from "@/services/cloudModels";
 import "./ChatInput.css";
 
 interface Props {
@@ -33,6 +33,10 @@ export function ChatInput({
 }: Props) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<string[]>([]);
+  const [modelQuery, setModelQuery] = useState("");
+  const searchable = groups.reduce((n, g) => n + g.options.length, 0) > MODEL_SEARCH_MIN;
+  const shownGroups = searchable ? filterModelGroups(groups, modelQuery, model) : groups;
+  const matches = shownGroups.reduce((n, g) => n + g.options.filter((o) => o.id !== model).length, 0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleSend = () => {
@@ -109,6 +113,16 @@ export function ChatInput({
         </div>
       </div>
       <div className="chat-input-footer">
+        {searchable && (
+          <input
+            type="search"
+            className="input model-search"
+            placeholder="Find a model"
+            aria-label="Find a model"
+            value={modelQuery}
+            onChange={(e) => setModelQuery(e.target.value)}
+          />
+        )}
         <Select
           value={model}
           onChange={(e) => onModelChange(e.target.value)}
@@ -120,7 +134,7 @@ export function ChatInput({
               Choose a model
             </option>
           )}
-          {groups.map((g) => (
+          {shownGroups.map((g) => (
             <optgroup key={g.label} label={g.label}>
               {g.options.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -130,6 +144,11 @@ export function ChatInput({
             </optgroup>
           ))}
         </Select>
+        {searchable && modelQuery.trim() !== "" && (
+          <span className="input-hint" role="status">
+            {matches === 1 ? "1 match" : `${matches} matches`}
+          </span>
+        )}
         <button
           type="button"
           className={`files-toggle${fileAccess ? " files-toggle-on" : ""}`}
