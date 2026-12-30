@@ -146,6 +146,17 @@ pub(crate) fn decode_event(event: &SseEvent, state: &mut SseDecoderState) -> Dec
             .unwrap_or("provider reported an error");
         return Decoded::Error(ProviderError::Stream(message.to_string()));
     }
+    let tokens = |name: &str| value.pointer(name).and_then(|n| n.as_u64());
+    if let (Some(input_tokens), Some(output_tokens)) = (
+        tokens("/usage/prompt_tokens"),
+        tokens("/usage/completion_tokens"),
+    ) {
+        state.usage = Some(TokenUsage {
+            input_tokens,
+            output_tokens,
+            context_length: None,
+        });
+    }
     let Some(choice) = value.pointer("/choices/0") else {
         return Decoded::Skip; // usage-only or keep-alive payloads
     };
@@ -173,6 +184,8 @@ struct OpenAiModel {
     /// Only OpenRouter reports these.
     #[serde(default)]
     supported_parameters: Option<Vec<String>>,
+    #[serde(default)]
+    context_length: Option<u64>,
 }
 
 impl OpenAiModel {
@@ -189,7 +202,10 @@ impl OpenAiModel {
             size: None,
             digest: None,
             modified_at: None,
-            details: None,
+            details: self.context_length.map(|length| ModelDetails {
+                context_length: Some(length),
+                ..ModelDetails::default()
+            }),
             capabilities,
         }
     }
@@ -306,7 +322,11 @@ impl ModelProvider for OpenAiProvider {
         if request.model.trim().is_empty() {
             return Err(ProviderError::InvalidRequest("empty model name".into()));
         }
-        let body = completions_body(&request)?;
+        let mut body = completions_body(&request)?;
+        // Some compatible services reject options they don't know.
+        if self.flavor != Flavor::Compatible {
+            body["stream_options"] = serde_json::json!({ "include_usage": true });
+        }
         let response = self
             .authed(
                 self.client
@@ -399,6 +419,13 @@ mod tests {
             ),
             Decoded::Skip
         ));
+        assert!(state.usage.is_none(), "partial counts are ignored");
+        decode_event(
+            &event(r#"{"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":5}}"#),
+            &mut state,
+        );
+        let usage = state.usage.unwrap();
+        assert_eq!((usage.input_tokens, usage.output_tokens), (12, 5));
         assert!(matches!(
             decode_event(&event("[DONE]"), &mut state),
             Decoded::Done

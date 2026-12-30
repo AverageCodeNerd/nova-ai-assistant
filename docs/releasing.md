@@ -24,7 +24,9 @@ engine cleanly, installs, and restarts.
    **draft** release. `NovaInstaller.exe` is added as a copy of the NSIS
    installer; `latest.json` points at the original file name. A last job
    repackages the `.deb` as an Arch package (`packaging/arch/PKGBUILD`) and
-   adds the `.pkg.tar.zst` to the same draft.
+   adds the `.pkg.tar.zst` to the same draft. The `cli` job tests `nova-cli` on
+   Linux and Windows and adds `nova-cli_<version>_linux_x86_64.tar.gz` and
+   `nova-cli_<version>_windows_x86_64.zip`, made by `scripts/package-cli.sh`.
 3. Review the draft, then click **Publish release**. Only then does
    `releases/latest/download/latest.json` change, so no one is offered an
    update before you publish. Releases are not marked as pre-releases, because
@@ -57,6 +59,7 @@ ask users to reinstall by hand.
 | AppImage | The AppImage file is replaced, then NOVA restarts |
 | `.deb` / `.rpm` | The system asks for an administrator password (`pkexec`), the package is installed, then NOVA restarts. Cancelling leaves NOVA unchanged |
 | Arch `.pkg.tar.zst` | Updated by hand: NOVA says a new version is out and links to the website's downloads; install the new package with `sudo pacman -U` |
+| `nova-cli` (terminal version) | Updated by hand: download the new file and replace the old one. It doesn't check for updates |
 | Source build (`scripts/install-linux-user.sh`) | Updated by hand: `git pull` and run the script again. NOVA does not replace a source build with the AppImage |
 
 The website's download picker (`site/index.html`, `#download`) asks the GitHub

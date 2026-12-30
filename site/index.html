@@ -656,6 +656,7 @@
               <button type="button" role="tab" id="tab-deb" aria-controls="dl-deb">Debian / Ubuntu</button>
               <button type="button" role="tab" id="tab-rpm" aria-controls="dl-rpm">Fedora</button>
               <button type="button" role="tab" id="tab-appimage" aria-controls="dl-appimage">AppImage</button>
+              <button type="button" role="tab" id="tab-cli" aria-controls="dl-cli">Terminal</button>
               <button type="button" role="tab" id="tab-source" aria-controls="dl-source">Build from source</button>
             </div>
 
@@ -771,6 +772,52 @@
               <details class="howto">
                 <summary>Updating and removing</summary>
                 <p>NOVA offers new versions inside the app and replaces the file. To remove it, delete the file.</p>
+              </details>
+            </div>
+
+            <div class="download-panel" id="dl-cli" role="tabpanel" aria-labelledby="tab-cli">
+              <h3>NOVA in the terminal (Linux and Windows)</h3>
+              <p>
+                <code>nova-cli</code> is a chat for your terminal, new in 0.6.0. It works on its own, or shares models, memories and
+                saved chats with the desktop app.
+              </p>
+              <div class="download-actions">
+                <a class="btn btn-primary" data-asset="^nova-cli_.*_linux_x86_64\.tar\.gz$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download for Linux</a>
+                <a class="btn btn-primary" data-asset="^nova-cli_.*_windows_x86_64\.zip$" href="https://github.com/AverageCodeNerd/nova-ai-assistant/releases/latest">Download for Windows</a>
+              </div>
+              <p class="download-file" data-file="^nova-cli_.*_linux_x86_64\.tar\.gz$" hidden></p>
+              <p class="download-file" data-file="^nova-cli_.*_windows_x86_64\.zip$" hidden></p>
+              <details class="howto" open>
+                <summary>How to install</summary>
+                <p><strong>Linux:</strong> from the folder you saved it to:</p>
+                <pre><code>mkdir -p ~/.local/bin
+tar -xzf nova-cli_*_linux_x86_64.tar.gz -C ~/.local/bin nova-cli
+~/.local/bin/nova-cli</code></pre>
+                <p class="download-note">
+                  If <code>~/.local/bin</code> is on your PATH, <code>nova-cli</code> is enough. Built on Ubuntu 22.04, so much older
+                  systems will not work.
+                </p>
+                <p>
+                  <strong>Windows:</strong> extract the <code>.zip</code>, open the folder in Windows Terminal and run:
+                </p>
+                <pre><code>.\nova-cli.exe</code></pre>
+                <p class="download-note">
+                  It is not code-signed, so Windows may warn. The Windows version has not been tried by hand yet.
+                </p>
+              </details>
+              <details class="howto">
+                <summary>Good to know</summary>
+                <p>
+                  Close the desktop app first: only one NOVA can run at a time. API keys, privacy choices and chat with files still
+                  need the desktop app.
+                </p>
+              </details>
+              <details class="howto">
+                <summary>Updating and removing</summary>
+                <p>
+                  <code>nova-cli</code> does not update itself. Download the new version and replace the old file. To remove it, delete
+                  the file; your data is kept.
+                </p>
               </details>
             </div>
 
@@ -944,7 +991,7 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
               <summary>Can I run NOVA on another device?</summary>
               <p>
                 An optional headless server lets another computer use NOVA over TLS with its own token. It is built from
-                source; the downloads contain only the desktop app. Use between two real computers has not been tested yet.
+                source; it is not in the downloads. Use between two real computers has not been tested yet.
                 See the <a href="https://github.com/AverageCodeNerd/nova-ai-assistant/blob/main/docs/installation.md#remote-access-server-on-another-computer">server guide</a>.
               </p>
             </details>
@@ -981,6 +1028,7 @@ Get-FileHash .\NovaInstaller.exe</code></pre>
             <article class="card">
               <h3>Newer or less tested</h3>
               <ul class="checks checks-out">
+                <li>NOVA in the terminal (new in 0.6.0). Used on Linux with local models; not yet tried by hand on Windows or with cloud models.</li>
                 <li>OpenRouter as a built-in cloud provider (new in 0.5.0). Not yet tried with a real key.</li>
                 <li>Models page (new in 0.4.0). Ratings are estimates. Hardware detection has only been tried on Linux with an AMD card.</li>
                 <li>Saved chats (new in 0.3.0).</li>

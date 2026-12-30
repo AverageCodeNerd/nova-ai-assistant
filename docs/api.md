@@ -102,7 +102,7 @@ Content-Type: application/json
 {"model":"qwen2.5-coder:14b","messages":[{"role":"user","content":"Hello"}]}
 ```
 
-Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records. `chunk` frames also carry `model`, `provider`, and `location` (`local`/`cloud`).
+Response is `text/event-stream` with `data:` frames containing `{type,content,done}` or typed event/error records. `chunk` frames also carry `model`, `provider`, and `location` (`local`/`cloud`). The last `chunk` (`done: true`) has `usage` when the provider reports it: `{"input_tokens":…,"output_tokens":…,"context_length":…}`; `context_length` is left out when unknown.
 
 Model ids: plain names (`qwen2.5:7b`) are Ollama models. Cloud models are prefixed with their provider id: `anthropic/<model>`, `openai/<model>`, `openrouter/<maker>/<model>`, `custom:<name>/<model>`. A cloud id needs the `cloud_models` privacy consent (`403` otherwise) and an enabled provider (`503` otherwise); NOVA never falls back to another provider. Relevant memories are attached to cloud chats only with the separate `cloud_memory_context` consent; otherwise a `{"type":"cloud_notice","reason":"memories_withheld"}` frame is sent. Errors before the stream starts are JSON `{"error": "..."}` with `400`, `403`, `404`, `429` (provider rate limit), `502` (provider error, including a rejected API key), or `503`.
 

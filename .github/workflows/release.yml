@@ -107,6 +107,7 @@ jobs:
             - Installers are not code-signed; Windows SmartScreen will warn. Choose "More info" → "Run anyway" only if you trust this release.
             - Windows: download `NovaInstaller.exe` (the `.msi` is an alternative installer).
             - Linux: `.deb` for Debian/Ubuntu, `.rpm` for Fedora, `.pkg.tar.zst` for Arch (`sudo pacman -U` it), `.AppImage` for other distributions.
+            - Terminal version: `nova-cli_*_linux_x86_64.tar.gz` or `nova-cli_*_windows_x86_64.zip`. It works with or without the desktop app.
             - Already running NOVA 0.2.0 or newer? NOVA offers this update inside the app. Arch packages and source builds are updated by hand.
             - All downloads, with install commands: https://averagecodenerd.github.io/nova-ai-assistant/#download
 
@@ -135,6 +136,41 @@ jobs:
             -H "Content-Type: application/octet-stream" \
             --data-binary @NovaInstaller.exe \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=NovaInstaller.exe" > /dev/null
+
+  # NOVA in the terminal, as a separate download for Linux and Windows. It has
+  # no in-app updater, so latest.json does not list it. The `test` job only
+  # runs on Linux, so the terminal app's tests run here on both systems.
+  cli:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./nova-cli -> target"
+      - name: Set the version from the tag
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed -i "0,/^version = .*/s//version = \"$version\"/" nova-cli/Cargo.toml
+          cargo update --manifest-path nova-cli/Cargo.toml -p nova-cli
+      - run: cargo test --locked --manifest-path nova-cli/Cargo.toml
+      - name: Build, pack and attach
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          file=$(scripts/package-cli.sh dist-cli)
+          case "$file" in
+            *"_${GITHUB_REF_NAME#v}_"*) ;;
+            *) echo "$file does not carry version $GITHUB_REF_NAME" >&2; exit 1 ;;
+          esac
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber "$file"
 
   # Arch Linux package: repackages the release's .deb (packaging/arch/PKGBUILD)
   # and attaches it to the same draft release. Arch installs are updated with

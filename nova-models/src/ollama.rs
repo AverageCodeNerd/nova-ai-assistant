@@ -105,6 +105,55 @@ struct ChatResponseLine {
     message: Option<OllamaMessage>,
     #[serde(default)]
     done: bool,
+    #[serde(default)]
+    prompt_eval_count: Option<u64>,
+    #[serde(default)]
+    eval_count: Option<u64>,
+}
+
+impl ChatResponseLine {
+    /// Token counts from the last line of a reply.
+    fn usage(&self) -> Option<TokenUsage> {
+        Some(TokenUsage {
+            input_tokens: self.prompt_eval_count?,
+            output_tokens: self.eval_count?,
+            context_length: None,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct RunningModels {
+    #[serde(default)]
+    models: Vec<RunningModel>,
+}
+
+#[derive(Deserialize)]
+struct RunningModel {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    context_length: Option<u64>,
+}
+
+/// The context size a loaded model runs with. It depends on Ollama's settings
+/// and the free memory, so the model's own maximum would be misleading.
+async fn running_context(client: &Client, base_url: &str, model: &str) -> Option<u64> {
+    let running: RunningModels = client
+        .get(format!("{base_url}/api/ps"))
+        .timeout(Duration::from_secs(2))
+        .send()
+        .await
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    running
+        .models
+        .into_iter()
+        .find(|m| m.name == model || m.name.strip_suffix(":latest") == Some(model))?
+        .context_length
+        .filter(|length| *length > 0)
 }
 
 #[derive(Deserialize, Clone)]
@@ -390,6 +439,7 @@ impl ModelProvider for OllamaProvider {
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<StreamChunk, ProviderError>>(64);
         let model_name = request.model.clone();
         let base_url = self.base_url.clone();
+        let client = self.client.clone();
 
         tokio::spawn(async move {
             let mut bytes_stream = resp.bytes_stream();
@@ -407,6 +457,11 @@ impl ModelProvider for OllamaProvider {
                             }
                             match serde_json::from_str::<ChatResponseLine>(&line) {
                                 Ok(parsed) => {
+                                    let mut usage = parsed.usage().filter(|_| parsed.done);
+                                    if let Some(usage) = usage.as_mut() {
+                                        usage.context_length =
+                                            running_context(&client, &base_url, &model_name).await;
+                                    }
                                     let chunk = StreamChunk {
                                         model: if parsed.model.is_empty() {
                                             model_name.clone()
@@ -419,6 +474,7 @@ impl ModelProvider for OllamaProvider {
                                             .map(|m| m.content.clone())
                                             .unwrap_or_default(),
                                         done: parsed.done,
+                                        usage,
                                     };
                                     if tx.send(Ok(chunk)).await.is_err() {
                                         return; // consumer dropped
@@ -447,6 +503,7 @@ impl ModelProvider for OllamaProvider {
             // Flush any remaining.
             if !buffer.trim().is_empty() {
                 if let Ok(parsed) = serde_json::from_str::<ChatResponseLine>(buffer.trim()) {
+                    let usage = parsed.usage().filter(|_| parsed.done);
                     let chunk = StreamChunk {
                         model: if parsed.model.is_empty() {
                             model_name.clone()
@@ -459,6 +516,7 @@ impl ModelProvider for OllamaProvider {
                             .map(|m| m.content.clone())
                             .unwrap_or_default(),
                         done: parsed.done,
+                        usage,
                     };
                     let _ = tx.send(Ok(chunk)).await;
                 }

@@ -4,7 +4,7 @@
 
 use crate::errors::ProviderError;
 use crate::sse::{SseDecoder, SseEvent};
-use crate::types::{ChatMessage, ChatResponse, Role, StreamChunk};
+use crate::types::{ChatMessage, ChatResponse, Role, StreamChunk, TokenUsage};
 use futures_util::stream::BoxStream;
 use futures_util::StreamExt;
 use nova_platform::outbound::{NetworkError, OutboundPolicy};
@@ -204,6 +204,7 @@ where
             model: model.clone(),
             content,
             done,
+            usage: None,
         };
 
         loop {
@@ -230,7 +231,9 @@ where
                     Decoded::Text(text) => Ok(chunk(text, false)),
                     Decoded::Skip => continue,
                     Decoded::Done => {
-                        let _ = tx.send(Ok(chunk(String::new(), true))).await;
+                        let mut last = chunk(String::new(), true);
+                        last.usage = state.usage;
+                        let _ = tx.send(Ok(last)).await;
                         return;
                     }
                     Decoded::Error(error) => {
@@ -244,7 +247,9 @@ where
             }
             if eof {
                 let end = if state.finish_seen {
-                    Ok(chunk(String::new(), true))
+                    let mut last = chunk(String::new(), true);
+                    last.usage = state.usage;
+                    Ok(last)
                 } else {
                     Err(ProviderError::Stream(
                         "connection closed before the reply was complete".into(),
@@ -264,6 +269,8 @@ pub(crate) struct SseDecoderState {
     /// The provider signalled a finish reason (OpenAI-compatible servers that
     /// close the connection without a final `[DONE]`).
     pub finish_seen: bool,
+    /// Token counts reported so far.
+    pub usage: Option<TokenUsage>,
 }
 
 /// Collect a chunk stream into a single non-streaming response.

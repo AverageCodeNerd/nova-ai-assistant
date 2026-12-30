@@ -105,6 +105,7 @@ impl ModelProvider for FakeCloud {
                 model: model.clone(),
                 content: content.into(),
                 done,
+                usage: None,
             })
         };
         if self.hang {

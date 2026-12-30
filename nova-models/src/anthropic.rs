@@ -107,7 +107,7 @@ pub fn messages_body(
 }
 
 /// Interpret one event of a Messages API stream.
-pub(crate) fn decode_event(event: &SseEvent, _state: &mut SseDecoderState) -> Decoded {
+pub(crate) fn decode_event(event: &SseEvent, state: &mut SseDecoderState) -> Decoded {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&event.data) else {
         return Decoded::Error(ProviderError::Stream(
             "unreadable event from provider".into(),
@@ -126,6 +126,33 @@ pub(crate) fn decode_event(event: &SseEvent, _state: &mut SseDecoderState) -> De
                 _ => Decoded::Skip, // thinking / tool-input deltas are not shown in v1
             }
         }
+        Some("message_start") => {
+            // Cached parts of the prompt are counted separately.
+            let input_tokens = [
+                "input_tokens",
+                "cache_read_input_tokens",
+                "cache_creation_input_tokens",
+            ]
+            .iter()
+            .filter_map(|name| value.pointer("/message/usage")?.get(name)?.as_u64())
+            .sum();
+            if input_tokens > 0 {
+                state.usage = Some(TokenUsage {
+                    input_tokens,
+                    ..TokenUsage::default()
+                });
+            }
+            Decoded::Skip
+        }
+        Some("message_delta") => {
+            let output = value
+                .pointer("/usage/output_tokens")
+                .and_then(|n| n.as_u64());
+            if let (Some(usage), Some(output)) = (state.usage.as_mut(), output) {
+                usage.output_tokens = output;
+            }
+            Decoded::Skip
+        }
         Some("message_stop") => Decoded::Done,
         Some("error") => {
             let message = value
@@ -140,7 +167,7 @@ pub(crate) fn decode_event(event: &SseEvent, _state: &mut SseDecoderState) -> De
                 _ => Decoded::Error(ProviderError::Stream(message.to_string())),
             }
         }
-        _ => Decoded::Skip, // message_start, content_block_start/stop, message_delta, ping
+        _ => Decoded::Skip, // content_block_start/stop, ping
     }
 }
 

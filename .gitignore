@@ -1,6 +1,7 @@
 target/
 node_modules/
 dist/
+dist-cli/
 *.tsbuildinfo
 
 # Generated TypeScript build output for vite.config.ts

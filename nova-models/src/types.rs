@@ -39,6 +39,19 @@ pub struct StreamChunk {
     pub model: String,
     pub content: String,
     pub done: bool,
+    /// Token counts, on the last chunk, when the provider reports them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<TokenUsage>,
+}
+
+/// Tokens one request used.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TokenUsage {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// The context size the model is running with, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_length: Option<u64>,
 }
 
 /// Basic model metadata discovered from a provider.

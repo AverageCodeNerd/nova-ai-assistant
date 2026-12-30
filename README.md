@@ -24,6 +24,7 @@ Local models work by default. Claude, ChatGPT and other OpenAI-compatible servic
 - **Tasks with approvals**: plans run only registered tools inside trusted folders; sensitive actions need your exact approval.
 - **Intelligence core**: model routing, decisions, bounded delegation, and verification.
 - **Opt-in automation**: schedules, file/Git monitors, notifications, and a one-click pause.
+- **Terminal version** (from 0.6.0): `nova-cli` is a full-screen chat for your terminal with the same models, memories and saved chats. It is a separate download for Linux and Windows. See [docs/installation.md](docs/installation.md#nova-in-the-terminal).
 - **Desktop or server**: embedded engine by default; optional headless server with TLS and per-client tokens.
 - **Startup check**: on launch, NOVA confirms the engine, data folders, Ollama, and models are ready.
 - **Colour themes**: 20 light and dark themes (including high-contrast ones) in Settings → Appearance, or **Match system** to follow your computer's light/dark setting. See [docs/design/themes.md](docs/design/themes.md). The same page lets you pick the app icon: Spark (the default), Glow, Split, Badge or Classic. See [docs/branding.md](docs/branding.md).

@@ -186,6 +186,67 @@ Launching NOVA again while it is open does not start a second copy
 window; Hyprland ignores such requests unless `misc:focus_on_activate` is
 enabled, so on Hyprland switch to the existing window yourself.
 
+## NOVA in the terminal
+
+`nova-cli` is a chat for your terminal. It uses the same settings, models,
+memories and saved chats as the desktop app. From 0.6.0 it is a
+separate download for Linux and Windows on the
+[website](https://averagecodenerd.github.io/nova-ai-assistant/#download), and it
+works without the desktop app too.
+
+On Linux, from the folder you saved it to:
+
+```sh
+mkdir -p ~/.local/bin
+tar -xzf nova-cli_*_linux_x86_64.tar.gz -C ~/.local/bin nova-cli
+~/.local/bin/nova-cli
+```
+
+On Windows, extract the `.zip` and run `.\nova-cli.exe` in Windows Terminal.
+
+To build it yourself, from inside the project folder:
+
+```sh
+cargo install --path nova-cli --locked   # usually installs ~/.cargo/bin/nova-cli
+nova-cli                                 # start it
+cargo uninstall nova-cli                 # remove it; keeps your data
+```
+
+It does not update itself: replace the file with the new version, or build it
+again.
+
+- **Close the desktop app first.** Only one NOVA can use your data at a time.
+- **Set up NOVA in the desktop app first** if you want memory or cloud models.
+  Both stay off until you make your privacy choices there. API keys are also
+  added there.
+- Type `/` for the list of commands. Esc stops a reply.
+
+  | Command | What it does |
+  |---|---|
+  | `/model` | Switch model |
+  | `/new` | Start a new chat |
+  | `/private` | Start a chat that isn't saved and doesn't use or make memories. Cloud models still receive what you send them |
+  | `/chats` | Open a saved chat |
+  | `/search words` | Search inside saved chats |
+  | `/retry` | Replace the last answer with a new one |
+  | `/edit` | Change your last message and send it again |
+  | `/copy` | Copy the last answer, if your terminal allows it |
+  | `/export [name]` | Save the chat as a Markdown file in the current folder. Never replaces a file |
+  | `/rename name` | Rename this chat |
+  | `/delete` | Delete this chat |
+  | `/remember text` | Save a memory. Text that looks like a password or key is refused |
+  | `/memories` | See and delete saved memories |
+  | `/review` | Keep or drop memories NOVA suggested |
+  | `/help`, `/quit` | Show keys, close NOVA |
+
+- **Usage** counts tokens since you opened it; replies you stop are not
+  counted. **Context** shows how full the model's context is, when the provider
+  reports its size.
+- Chat with files is only in the desktop app for now.
+
+It was used on Linux. The release build runs its tests on Windows, but nobody
+has tried it there by hand yet. There is no macOS build.
+
 ## Building from source
 
 ```text

@@ -1,0 +1,2 @@
+# Git on Windows must not give shell scripts Windows line endings.
+*.sh text eol=lf

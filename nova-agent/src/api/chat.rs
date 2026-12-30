@@ -343,7 +343,7 @@ async fn chat_inner(
                             full_response.push_str(&c.content);
                             // Report the NOVA model id (prefixed for cloud models),
                             // not the provider's internal name in `c.model`.
-                            let data = serde_json::json!({
+                            let mut data = serde_json::json!({
                                 "type": "chunk",
                                 "model": reply_model,
                                 "provider": provider_id,
@@ -351,6 +351,9 @@ async fn chat_inner(
                                 "content": c.content,
                                 "done": c.done,
                             });
+                            if let Some(usage) = c.usage {
+                                data["usage"] = serde_json::json!(usage);
+                            }
                             let event = Event::default().data(data.to_string());
                             if tx.send(Ok(event)).await.is_err() {
                                 break;
