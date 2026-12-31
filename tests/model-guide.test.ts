@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   detectedGpuBytes,
   filterModels,
@@ -112,4 +114,10 @@ test("search needs every word, and shelves narrow the list", () => {
 test("only hand-picked models are suggested", () => {
   const others = catalog.map((m) => ({ ...m, pick: m.id === "lfm3:1.7b" }));
   assert.equal(suggestedModel(rateModels(others, memoryBudget(pc(32, [gpu(16)]), null), null)), "lfm3:1.7b");
+});
+
+test("the website lists the same models as the app", () => {
+  const script = fileURLToPath(new URL("../scripts/build-site-models.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
 });

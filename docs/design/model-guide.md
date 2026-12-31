@@ -92,6 +92,14 @@ model has a prompt template, the script only believes "tools" if the template
 uses them. This was checked with `deepseek-r1:14b`, which Ollama reports as able
 to use tools: asked to use one, it never did.
 
+## The website's list
+
+`site/models.html` shows the same models. `scripts/build-site-models.mjs` writes
+them into the page, and `update-model-library.mjs` runs it too. After editing
+`catalog.json` by hand, run it yourself; a test fails when the page is out of
+date. The site goes live on every push, so push list changes together with the
+release that has them.
+
 ## Updating the hand-picked list
 
 Sizes come from the registry manifest

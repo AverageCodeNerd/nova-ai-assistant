@@ -129,6 +129,8 @@ const lines = result.map(({ models, ...family }) => {
 // Families with only a hand-picked model stay: the page needs their name.
 const kept = lines.filter((_, i) => result[i].models.length > 0 || [...picked].some((id) => id.startsWith(`${result[i].id}:`)));
 writeFileSync(new URL("library.json", DIR), `[\n${kept.join(",\n")}\n]\n`);
+// The website shows the same list.
+await import("./build-site-models.mjs");
 
 console.log(`${kept.length} families, ${result.reduce((sum, f) => sum + f.models.length, 0)} models besides the hand-picked ones`);
 const gone = queue.filter((_, i) => !lines[i] || !kept.includes(lines[i])).map((m) => m.id);
