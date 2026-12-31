@@ -1,6 +1,6 @@
 # Model guide: the Models page
 
-Status: released in 0.4.0.
+Status: released in 0.4.0. The long list (`library.json`), search and size picker came in 0.7.0.
 
 The Models page shows which local models suit this computer, what each one is
 good for and what it needs, and downloads them through Ollama. Before this,
@@ -8,9 +8,18 @@ people had to know a model's name and type `ollama pull` themselves.
 
 ## Decisions
 
-- **The list ships with NOVA** (`nova-agent/src/model_guide/catalog.json`).
+- **The list ships with NOVA** (`catalog.json` and `library.json` in
+  `nova-agent/src/model_guide/`).
   The page works offline and nothing about the computer is sent anywhere. New
   models only appear in new NOVA versions.
+- **Two lists.** `catalog.json` has the hand-picked models, and only those are
+  suggested. `library.json` has the rest of Ollama's library that can chat and
+  can be downloaded. NOVA hasn't tested each of those, and the page says so.
+- **One card per family**, with a size picker. It starts at the largest size
+  that runs well, or the smallest when none does.
+- **Left out:** models that only make search indexes, return scores, filter
+  unsafe text or speak, models that only run in the cloud, and versions that
+  only run on Macs.
 - **Only listed models can be downloaded** through NOVA's API. The request
   names a model; it can't name another registry or an address.
 - **Downloads run in the engine**, so they continue while other pages are open.
@@ -47,8 +56,8 @@ Several cards of one brand are added together. Graphics built into the
 processor are not counted. Apple silicon counts two thirds of memory (three
 quarters above 36 GB) as graphics memory; this has not been checked on a Mac.
 
-The suggestion is the first model in the list that runs great, then the first
-that is a tight fit, then the smallest slow one. The list is ordered with the
+The suggestion is the first hand-picked model in the list that runs great, then the first
+that is a tight fit, then the smallest slow one. The hand-picked list is ordered with the
 most capable models first, which is a judgement by size and age, not a
 benchmark.
 
@@ -66,7 +75,24 @@ Free disk space is read where Ollama usually keeps models (`OLLAMA_MODELS`,
 `/var/lib/ollama`, `/usr/share/ollama`, `~/.ollama`). Ollama's API doesn't say
 which folder it uses. A download needs its own size plus 2 GB.
 
-## Updating the list
+## Updating the long list
+
+```bash
+node scripts/update-model-library.mjs
+```
+
+It reads ollama.com and its registry (about a minute) and rewrites
+`library.json`. Names, makers and descriptions come from `families.json` and are
+written by hand; the script lists new models that still need an entry there. It
+also takes the order (most popular first), the date and the abilities from the
+library page.
+
+The library lists abilities per family, but not every size has them. When a
+model has a prompt template, the script only believes "tools" if the template
+uses them. This was checked with `deepseek-r1:14b`, which Ollama reports as able
+to use tools: asked to use one, it never did.
+
+## Updating the hand-picked list
 
 Sizes come from the registry manifest
 (`https://registry.ollama.ai/v2/library/<name>/manifests/<tag>`, the sum of the

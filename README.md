@@ -16,7 +16,7 @@ Local models work by default. Claude, ChatGPT and other OpenAI-compatible servic
 ## Features
 
 - **Local chat** with any model you have installed in Ollama; Markdown and code highlighting.
-- **Model guide** (from 0.4.0): the **Models** page reads your graphics card, memory and disk, rates about 20 local models for your computer, and downloads them for you. See [docs/design/model-guide.md](docs/design/model-guide.md).
+- **Model guide** (from 0.4.0): the **Models** page reads your graphics card, memory and disk, rates local models for your computer, and downloads them for you. From 0.7.0 it covers more than 400 models, with search, filters and a size picker. See [docs/design/model-guide.md](docs/design/model-guide.md).
 - **Optional cloud models**: connect Claude (Anthropic), ChatGPT (OpenAI), OpenRouter, or an OpenAI-compatible service such as Groq or LM Studio with your own API key. Off by default, used only in chats where you pick a cloud model, clearly labelled, and memories stay local unless you allow them. See [docs/design/cloud-providers.md](docs/design/cloud-providers.md).
 - **Saved chats** (from 0.3.0): conversations are kept in a local database on your computer. Reopen, search, rename or delete them, or turn saving off in Settings → Chats. They are not encrypted.
 - **Memory you control**: optional, stored locally, with an approval queue and secret detection.

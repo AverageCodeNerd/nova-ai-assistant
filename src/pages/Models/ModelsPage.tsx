@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Cloud, Cpu, Download, HardDrive, MemoryStick, MessageSquare, Microchip, X } from "lucide-react";
+import { Cloud, Cpu, Download, HardDrive, MemoryStick, MessageSquare, Microchip, Search, X } from "lucide-react";
 import { useAgent } from "@/state/AgentContext";
 import { useApp } from "@/state/AppContext";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -14,24 +14,33 @@ import {
 } from "@/services/agentService";
 import {
   detectedGpuBytes,
+  filterModels,
   FIT_LABELS,
   fitReason,
   formatDiskGb,
   formatMemoryGb,
+  formatMonth,
   gpuMemoryUnknown,
+  groupFamilies,
   memoryBudget,
   memoryNeeded,
   parseGpuGb,
   rateModels,
+  SHELF_LABELS,
   suggestedModel,
   USE_LABELS,
   type Fit,
+  type RatedModel,
+  type Shelf,
 } from "@/services/modelGuide";
 import type { GuideModelWire, ModelDownloadWire, ModelGuideWire, ModelUse } from "@/types/modelGuide";
 import "./ModelsPage.css";
 
 const GPU_KEY = "nova.modelGuide.gpuGb";
 const USES = Object.keys(USE_LABELS) as ModelUse[];
+const SHELVES = Object.keys(SHELF_LABELS) as Shelf[];
+/** Cards shown at first and added by "Show more". */
+const PAGE = 48;
 const FIT_TONES: Record<Fit, BadgeTone> = {
   great: "success",
   tight: "accent",
@@ -68,6 +77,11 @@ export function ModelsPage() {
   const [loadError, setLoadError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [use, setUse] = useState<ModelUse | null>(null);
+  const [shelf, setShelf] = useState<Shelf>("all");
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(PAGE);
+  /** Sizes the user picked, by family. */
+  const [chosen, setChosen] = useState<Record<string, string>>({});
   const [gpuOverride, setGpuOverride] = useState(loadGpuOverride);
   const mounted = useRef(true);
 
@@ -112,6 +126,12 @@ export function ModelsPage() {
   const budget = useMemo(() => (guide ? memoryBudget(guide.hardware, gpuOverride) : null), [guide, gpuOverride]);
   const rated = useMemo(() => (guide && budget ? rateModels(guide.models, budget, use) : []), [guide, budget, use]);
   const suggested = useMemo(() => suggestedModel(rated), [rated]);
+
+  const found = useMemo(() => filterModels(rated, shelf, search), [rated, shelf, search]);
+  const families = useMemo(() => groupFamilies(found), [found]);
+
+  // A new filter starts at the top of its own list.
+  useEffect(() => setShown(PAGE), [use, shelf, search]);
 
   const act = async (id: string, action: () => Promise<void>) => {
     setErrors(({ [id]: _, ...rest }) => rest);
@@ -164,9 +184,41 @@ export function ModelsPage() {
         </p>
       )}
 
+      {running && (
+        <p className="models-running" role="status">
+          Downloading{" "}
+          {downloads
+            .filter(isRunning)
+            .map((d) => {
+              const name = guide.models.find((m) => m.id === d.model)?.name ?? d.model;
+              return `${name} (${Math.floor((d.completed_bytes / Math.max(1, d.total_bytes)) * 100)}%)`;
+            })
+            .join(", ")}
+        </p>
+      )}
+
+      <div className="models-search">
+        <Search size={16} aria-hidden />
+        <input
+          type="search"
+          aria-label="Search models"
+          placeholder={`Search ${guide.models.length} models by name, maker or purpose`}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      <div className="models-filters" role="group" aria-label="Show">
+        {SHELVES.map((s) => (
+          <button key={s} className="models-filter" aria-pressed={shelf === s} onClick={() => setShelf(s)}>
+            {SHELF_LABELS[s]}
+          </button>
+        ))}
+      </div>
+
       <div className="models-filters" role="group" aria-label="Filter by use">
         <button className="models-filter" aria-pressed={use === null} onClick={() => setUse(null)}>
-          All
+          Any use
         </button>
         {USES.map((u) => (
           <button key={u} className="models-filter" aria-pressed={use === u} onClick={() => setUse(u)}>
@@ -175,26 +227,48 @@ export function ModelsPage() {
         ))}
       </div>
 
+      <p className="models-count" role="status">
+        {found.length === 0
+          ? "No models match. Try another word or filter."
+          : `${found.length} ${found.length === 1 ? "model" : "models"} in ${families.length} ${families.length === 1 ? "family" : "families"}, best fit for your computer first`}
+      </p>
+
       <div className="models-grid">
-        {rated.map(({ model, fit }) => (
-          <ModelCard
-            key={model.id}
-            model={model}
-            fit={fit}
-            reason={fitReason(fit, model.moe, budget)}
-            suggested={model.id === suggested}
-            download={downloads.find((d) => d.model === model.id)}
-            error={errors[model.id]}
-            ollamaAvailable={guide.ollama.available}
-            onDownload={() => void act(model.id, () => startModelDownload(model.id))}
-            onCancel={() => void act(model.id, () => cancelModelDownload(model.id))}
-            onChat={(name) => {
-              setChatModel(name);
-              setSection("chat");
-            }}
-          />
-        ))}
+        {families.slice(0, shown).map((family) => {
+          const pick = (id?: string) => family.sizes.find((s) => s.model.id === id);
+          const { model, fit } =
+            pick(chosen[family.id]) ??
+            family.sizes.find((s) => isRunning(downloads.find((d) => d.model === s.model.id))) ??
+            pick(suggested ?? undefined) ??
+            family.best;
+          return (
+            <ModelCard
+              key={family.id}
+              sizes={family.sizes}
+              onSize={(id) => setChosen((prev) => ({ ...prev, [family.id]: id }))}
+              model={model}
+              fit={fit}
+              reason={fitReason(fit, model.moe, budget)}
+              suggested={model.id === suggested}
+              download={downloads.find((d) => d.model === model.id)}
+              error={errors[model.id]}
+              ollamaAvailable={guide.ollama.available}
+              onDownload={() => void act(model.id, () => startModelDownload(model.id))}
+              onCancel={() => void act(model.id, () => cancelModelDownload(model.id))}
+              onChat={(name) => {
+                setChatModel(name);
+                setSection("chat");
+              }}
+            />
+          );
+        })}
       </div>
+
+      {families.length > shown && (
+        <div className="models-more">
+          <Button onClick={() => setShown((n) => n + PAGE)}>Show more ({families.length - shown} left)</Button>
+        </div>
+      )}
 
       <section className="models-cloud">
         <Cloud size={16} aria-hidden />
@@ -212,7 +286,8 @@ export function ModelsPage() {
 
       <p className="models-footnote">
         Ratings are estimates based on each model's size and a normal-length chat. Other open apps and long chats use
-        memory too. The list comes with NOVA and is updated in new versions.
+        memory too. The list comes from Ollama's library, ships with NOVA and is updated in new versions. NOVA's picks are
+        chosen by hand; NOVA hasn't tested every other model.
       </p>
     </div>
   );
@@ -323,7 +398,15 @@ function Spec({ icon, label, children }: { icon: React.ReactNode; label: string;
   );
 }
 
+/** The part of the name that tells sizes of one family apart. */
+function sizeName(model: GuideModelWire): string {
+  const tag = model.id.split(":")[1].split("-")[0];
+  return tag === "latest" ? "Standard" : tag.toUpperCase();
+}
+
 function ModelCard({
+  sizes,
+  onSize,
   model,
   fit,
   reason,
@@ -335,6 +418,8 @@ function ModelCard({
   onCancel,
   onChat,
 }: {
+  sizes: RatedModel[];
+  onSize: (id: string) => void;
   model: GuideModelWire;
   fit: Fit;
   reason: string;
@@ -358,7 +443,7 @@ function ModelCard({
       </div>
       <div className="model-card-maker">
         {model.maker}
-        {suggested && <Badge tone="accent">Suggested for your PC</Badge>}
+        {suggested ? <Badge tone="accent">Suggested for your PC</Badge> : model.pick && <Badge>NOVA's pick</Badge>}
         {model.installed_as && <Badge>Installed</Badge>}
       </div>
       <p className="model-card-about">{model.about}</p>
@@ -367,6 +452,19 @@ function ModelCard({
           <li key={u}>{USE_LABELS[u]}</li>
         ))}
       </ul>
+      {sizes.length > 1 && (
+        <label className="model-card-size">
+          Size
+          <select value={model.id} disabled={running} onChange={(e) => onSize(e.target.value)}>
+            {sizes.map((s) => (
+              <option key={s.model.id} value={s.model.id}>
+                {sizeName(s.model)} · {FIT_LABELS[s.fit]}
+                {s.model.installed_as ? " · Installed" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <dl className="model-card-facts">
         <div>
           <dt>Download</dt>
@@ -376,6 +474,12 @@ function ModelCard({
           <dt>Memory needed</dt>
           <dd>about {formatMemoryGb(memoryNeeded(model.size_bytes))}</dd>
         </div>
+        {model.updated && (
+          <div>
+            <dt>Last updated</dt>
+            <dd>{formatMonth(model.updated)}</dd>
+          </div>
+        )}
       </dl>
       <p className="model-card-reason">{reason}</p>
 

@@ -1,6 +1,6 @@
 [package]
 name = "nova-cli"
-version = "0.6.0"
+version = "0.7.0"
 description = "NOVA in the terminal"
 authors = ["Nova"]
 edition = "2021"

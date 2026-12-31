@@ -26,6 +26,13 @@ export interface GuideModelWire {
   size_bytes: number;
   moe: boolean;
   requires: string | null;
+  /** Groups the sizes of one model. */
+  family: string;
+  family_name: string;
+  /** Chosen by hand; only these are suggested. */
+  pick: boolean;
+  /** Last change in Ollama's library, as "2026-12". */
+  updated: string | null;
   installed_as: string | null;
   needs_ollama_update: boolean;
 }

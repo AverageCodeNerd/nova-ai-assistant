@@ -32,6 +32,38 @@ pub struct GuideModel {
     pub requires: Option<String>,
     /// Other names in Ollama's library for the same files.
     pub aliases: Vec<String>,
+    /// Groups the sizes of one model, e.g. `gemma4`.
+    #[serde(default)]
+    pub family: String,
+    #[serde(default)]
+    pub family_name: String,
+    /// Chosen by hand. Only these are suggested.
+    #[serde(default)]
+    pub pick: bool,
+    /// Year and month of the last change in Ollama's library.
+    #[serde(default)]
+    pub updated: Option<String>,
+}
+
+/// One entry of `library.json`, which `scripts/update-model-library.mjs` writes.
+#[derive(Deserialize)]
+struct LibraryFamily {
+    id: String,
+    name: String,
+    maker: String,
+    about: String,
+    updated: Option<String>,
+    models: Vec<LibraryModel>,
+}
+
+#[derive(Deserialize)]
+struct LibraryModel {
+    tag: String,
+    size_bytes: u64,
+    uses: Vec<String>,
+    moe: bool,
+    requires: Option<String>,
+    aliases: Vec<String>,
 }
 
 impl GuideModel {
@@ -43,10 +75,51 @@ impl GuideModel {
     }
 }
 
+/// The hand-picked models, most capable first, then the rest of Ollama's
+/// library, most popular first.
 pub fn catalog() -> &'static [GuideModel] {
     static CATALOG: OnceLock<Vec<GuideModel>> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        serde_json::from_str(include_str!("catalog.json")).expect("the model list is valid")
+        let mut models: Vec<GuideModel> =
+            serde_json::from_str(include_str!("catalog.json")).expect("the picked list is valid");
+        let library: Vec<LibraryFamily> =
+            serde_json::from_str(include_str!("library.json")).expect("the library list is valid");
+        for model in &mut models {
+            model.pick = true;
+            model.family = model.id.split(':').next().unwrap_or_default().to_string();
+            let family = library.iter().find(|f| f.id == model.family);
+            model.family_name = family.map_or_else(|| model.name.clone(), |f| f.name.clone());
+            model.updated = family.and_then(|f| f.updated.clone());
+        }
+        for family in library {
+            for model in family.models {
+                let full = |tag: &String| format!("{}:{tag}", family.id);
+                models.push(GuideModel {
+                    id: full(&model.tag),
+                    name: match model.tag.split('-').next() {
+                        // "Command R7B" already says its size.
+                        Some(size)
+                            if size != "latest" && !family.name.ends_with(&size.to_uppercase()) =>
+                        {
+                            format!("{} {}", family.name, size.to_uppercase())
+                        }
+                        _ => family.name.clone(),
+                    },
+                    maker: family.maker.clone(),
+                    about: family.about.clone(),
+                    uses: model.uses,
+                    size_bytes: model.size_bytes,
+                    moe: model.moe,
+                    requires: model.requires,
+                    aliases: model.aliases.iter().map(full).collect(),
+                    family: family.id.clone(),
+                    family_name: family.name.clone(),
+                    pick: false,
+                    updated: family.updated.clone(),
+                });
+            }
+        }
+        models
     })
 }
 
@@ -280,12 +353,25 @@ mod tests {
                 assert!(name.contains(':'), "{name} needs a tag");
                 assert!(names.insert(name.clone()), "{name} is listed twice");
             }
-            assert!(model.size_bytes > 500_000_000);
+            assert!(model.size_bytes > 50_000_000);
+            assert!(model.id.starts_with(&format!("{}:", model.family)));
+            assert!(!model.family_name.is_empty() && !model.maker.is_empty());
             assert!(!model.uses.is_empty() && !model.about.is_empty());
             for used in &model.uses {
                 assert!(["chat", "coding", "reasoning", "images", "files"].contains(&used.as_str()));
             }
         }
+        assert!(catalog().len() > 300);
+        // Hand-picked models come first and keep their place.
+        let picks = catalog().iter().take_while(|m| m.pick).count();
+        assert_eq!(picks, catalog().iter().filter(|m| m.pick).count());
+        assert_eq!(
+            catalog()
+                .iter()
+                .find(|m| m.id == "llama3.1:8b")
+                .map(|m| m.name.as_str()),
+            Some("Llama 3.1 8B")
+        );
         let gemma = catalog().iter().find(|m| m.id == "gemma4:e4b").unwrap();
         assert_eq!(
             gemma.installed_as(&["gemma4:latest".into()]),

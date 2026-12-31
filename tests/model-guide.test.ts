@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   detectedGpuBytes,
+  filterModels,
   gpuMemoryUnknown,
+  groupFamilies,
   memoryBudget,
   parseGpuGb,
   rateFit,
@@ -15,7 +17,14 @@ import type { GpuWire, GuideModelWire, HardwareWire } from "../src/types/modelGu
 const GIB = 1024 ** 3;
 const catalog = (
   JSON.parse(readFileSync(new URL("../nova-agent/src/model_guide/catalog.json", import.meta.url), "utf8")) as GuideModelWire[]
-).map((m) => ({ ...m, installed_as: null, needs_ollama_update: false }));
+).map((m) => ({
+  ...m,
+  installed_as: null,
+  needs_ollama_update: false,
+  family: m.id.split(":")[0],
+  family_name: m.name,
+  pick: true,
+}));
 const size = (id: string) => catalog.find((m) => m.id === id)!.size_bytes;
 
 const gpu = (gb: number | null, extra: Partial<GpuWire> = {}): GpuWire => ({
@@ -74,4 +83,33 @@ test("the suggestion fits the use and skips models Ollama is too old for", () =>
   const old = catalog.map((m) => ({ ...m, needs_ollama_update: m.id === "gemma4:12b" }));
   assert.notEqual(suggestedModel(rateModels(old, budget, null)), "gemma4:12b");
   assert.ok(rateModels(catalog, budget, "images").every((r) => r.model.uses.includes("images")));
+});
+
+test("a family shows the largest size that runs well, or the smallest when none does", () => {
+  const sizes = [4, 9, 14, 40].map((gb) => ({ ...catalog[0], id: `fam:${gb}b`, family: "fam", size_bytes: gb * 1e9 }));
+  const best = (hardware: HardwareWire) =>
+    groupFamilies(rateModels(sizes, memoryBudget(hardware, null), null))[0].best.model.id;
+  assert.equal(best(pc(32, [gpu(16)])), "fam:9b");
+  assert.equal(best(pc(32, [gpu(4)])), "fam:4b");
+  assert.equal(best(pc(6, [])), "fam:4b");
+});
+
+test("search needs every word, and shelves narrow the list", () => {
+  const rated = rateModels(
+    catalog.map((m) => ({ ...m, pick: m.id !== "llama3.2:3b", installed_as: m.id === "lfm3:1.7b" ? m.id : null })),
+    memoryBudget(pc(32, [gpu(16)]), null),
+    null,
+  );
+  const ids = (shelf: Parameters<typeof filterModels>[1], search = "") =>
+    filterModels(rated, shelf, search).map((r) => r.model.id);
+  assert.deepEqual(ids("installed"), ["lfm3:1.7b"]);
+  assert.ok(!ids("picks").includes("llama3.2:3b"));
+  assert.deepEqual(ids("all", "meta  LLAMA"), ["llama3.2:3b"]);
+  assert.deepEqual(ids("all", "no such model"), []);
+  assert.ok(!ids("fits").includes("gpt-oss:120b"));
+});
+
+test("only hand-picked models are suggested", () => {
+  const others = catalog.map((m) => ({ ...m, pick: m.id === "lfm3:1.7b" }));
+  assert.equal(suggestedModel(rateModels(others, memoryBudget(pc(32, [gpu(16)]), null), null)), "lfm3:1.7b");
 });

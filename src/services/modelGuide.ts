@@ -107,16 +107,74 @@ export function rateModels(models: GuideModelWire[], budget: MemoryBudget, use: 
 }
 
 /**
- * The most capable model that runs well. If everything would be slow, the
+ * The most capable hand-picked model that runs well. If everything would be slow, the
  * smallest one, because it is the least slow.
  */
 export function suggestedModel(rated: RatedModel[]): string | null {
-  const usable = rated.filter((r) => !r.model.needs_ollama_update);
+  const usable = rated.filter((r) => r.model.pick && !r.model.needs_ollama_update);
   const good = usable.find((r) => r.fit === "great") ?? usable.find((r) => r.fit === "tight");
   if (good) return good.model.id;
   const slow = usable.filter((r) => r.fit === "slow");
   if (slow.length === 0) return null;
   return slow.reduce((a, b) => (b.model.size_bytes < a.model.size_bytes ? b : a)).model.id;
+}
+
+export type Shelf = "all" | "picks" | "fits" | "installed";
+
+export const SHELF_LABELS: Record<Shelf, string> = {
+  all: "All models",
+  picks: "NOVA's picks",
+  fits: "Runs well here",
+  installed: "Installed",
+};
+
+/** Every word has to appear somewhere in the model's name, maker or description. */
+export function filterModels(rated: RatedModel[], shelf: Shelf, search: string): RatedModel[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return rated.filter(({ model, fit }) => {
+    if (shelf === "picks" && !model.pick) return false;
+    if (shelf === "fits" && fit !== "great" && fit !== "tight") return false;
+    if (shelf === "installed" && !model.installed_as) return false;
+    const text = `${model.name} ${model.family_name} ${model.id} ${model.maker} ${model.about}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+export interface ModelFamily {
+  id: string;
+  /** Smallest first. */
+  sizes: RatedModel[];
+  /** The size to show until the user picks one. */
+  best: RatedModel;
+}
+
+/**
+ * One entry per family, keeping the order of the rated list. The best size is
+ * the largest that runs well, or the smallest when none does.
+ */
+export function groupFamilies(rated: RatedModel[]): ModelFamily[] {
+  const families = new Map<string, RatedModel[]>();
+  for (const entry of rated) {
+    const sizes = families.get(entry.model.family);
+    if (sizes) sizes.push(entry);
+    else families.set(entry.model.family, [entry]);
+  }
+  return [...families].map(([id, entries]) => {
+    const sizes = [...entries].sort((a, b) => a.model.size_bytes - b.model.size_bytes);
+    // The rated list is sorted, so the first entry has the best rating.
+    const top = sizes.filter((s) => s.fit === entries[0].fit);
+    const runsWell = entries[0].fit === "great" || entries[0].fit === "tight";
+    return { id, sizes, best: runsWell ? top[top.length - 1] : top[0] };
+  });
+}
+
+/** "2026-12" as "Dec 2026". */
+export function formatMonth(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /** Download sizes use decimal GB, as Ollama and disks do. */
